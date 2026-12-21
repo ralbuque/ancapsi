@@ -9,6 +9,12 @@ CHANNEL_URL = "https://www.youtube.com/@SEU_CANAL/videos"
 # Chave de transmissão da live persistente (YouTube Studio > Transmitir ao vivo)
 STREAM_KEY = "xxxx-xxxx-xxxx-xxxx-xxxx"
 
+# Desligar a transmissão (live 24/7) mantendo todo o resto: detecção de vídeos
+# novos, X, Instagram/TikTok/Facebook (Ayrshare), Substack, replicação de
+# shorts, convidados. Com False, STREAM_KEY pode ficar vazio; nada de vídeo
+# antigo é baixado para "encher o ciclo"; classic e promo ficam parados.
+LIVE_ENABLED = True
+
 # --- Opcionais (valores padrão mostrados; apague o que não quiser mudar) ---
 
 MAX_VIDEOS = 20          # quantos vídeos ficam no loop

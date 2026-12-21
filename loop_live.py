@@ -56,7 +56,8 @@ def _get(name, default=None, required=False):
 
 
 CHANNEL_URL = _get("CHANNEL_URL", required=True)
-STREAM_KEY = _get("STREAM_KEY", required=True)
+LIVE_ENABLED = bool(_get("LIVE_ENABLED", True))   # False = só distribuição (X/Ayrshare/Substack)
+STREAM_KEY = _get("STREAM_KEY", required=LIVE_ENABLED) or ""
 MAX_VIDEOS = _get("MAX_VIDEOS", 20)
 # vídeos members-only entram e saem da listagem e fazem a borda do top-N
 # oscilar; a margem evita apagar/reprocessar vídeos nessa flutuação
@@ -1893,8 +1894,11 @@ def worker() -> None:
                 else:
                     clear_fail(vid)
                     save_title(vid, title or "")
-                    sync_playlist(_last_ids)
-                    log(f"{vid} entrou no loop.")
+                    if LIVE_ENABLED:
+                        sync_playlist(_last_ids)
+                        log(f"{vid} entrou no loop.")
+                    else:
+                        log(f"{vid} processado (live desligada) — distribuindo.")
                     silent = bool(job.get("cfg") and job["cfg"].get("silent"))
                     if silent or was_posted(vid):
                         mark_posted(vid)
@@ -1923,8 +1927,10 @@ def worker() -> None:
                     keep_temp=keep)
                 if ok:
                     save_guest_state(slug, vid, title or "")
-                    sync_playlist(_last_ids)
-                    log(f"{g.get('name')}: {vid} entrou no ciclo.")
+                    if LIVE_ENABLED:
+                        sync_playlist(_last_ids)
+                    log(f"{g.get('name')}: {vid} "
+                        f"{'entrou no ciclo' if LIVE_ENABLED else 'processado'}.")
                     ck = [g.get("x_api_key"), g.get("x_api_secret"),
                           g.get("x_access_token"),
                           g.get("x_access_token_secret")]
@@ -1946,7 +1952,7 @@ def worker() -> None:
             elif kind == "digest":
                 run_digest(vid)  # vid = data do dia
             elif kind == "short":
-                if process_short(vid):
+                if process_short(vid) and LIVE_ENABLED:
                     sync_playlist(_last_ids)
         except Exception as e:
             log(f"ERRO no processamento ({job['kind']} {job['id']}): {e}")
@@ -2132,7 +2138,8 @@ def watcher() -> None:
     VIDEO_DIR.mkdir(exist_ok=True)
     while True:
         try:
-            prepare_bumper()
+            if LIVE_ENABLED:
+                prepare_bumper()
             ids_all = latest_video_ids()
             if ids_all:
                 now = time.time()
@@ -2141,13 +2148,19 @@ def watcher() -> None:
                 playable = [i for i in ids_all
                             if (VIDEO_DIR / f"{i}.ts").exists()]
                 ids = playable[:MAX_VIDEOS]
+                if not LIVE_ENABLED:
+                    # sem live não há "ciclo": o conhecido é o topo do canal
+                    ids = ids_all[:MAX_VIDEOS]
                 _last_ids = ids_all
-                # estoque já processado = já publicado (proteção contra
-                # repostagem quando um vídeo antigo reentra no ciclo)
-                for vid in ids:
-                    if not was_posted(vid):
-                        mark_posted(vid)
                 prev_known = _load_titles().get("order", [])
+                # estoque já processado = já publicado (proteção contra
+                # repostagem quando um vídeo antigo reentra no ciclo).
+                # Sem live, "ids" é o topo do canal e inclui vídeos novos
+                # ainda não postados: só na 1ª execução (carga inicial)
+                if LIVE_ENABLED or not prev_known:
+                    for vid in ids:
+                        if not was_posted(vid):
+                            mark_posted(vid)
                 # NOVO de verdade = está ACIMA do primeiro vídeo conhecido na
                 # lista (que vem do mais novo para o mais velho); tudo abaixo
                 # de algo conhecido é conteúdo antigo
@@ -2163,7 +2176,7 @@ def watcher() -> None:
                 # reposição: vídeos ANTIGOS só se faltar gente no ciclo —
                 # modo silencioso (sem alerta e sem repostar nas redes)
                 backfill = []
-                if len(playable) < MAX_VIDEOS:
+                if LIVE_ENABLED and len(playable) < MAX_VIDEOS:
                     need = MAX_VIDEOS - len(playable)
                     backfill = [i for i in ids_all
                                 if i not in new_top
@@ -2172,7 +2185,8 @@ def watcher() -> None:
                                 and not is_skipped(i)][:need]
                 if not prev_known:
                     # primeira execução: nada é "novo", tudo é carga silenciosa
-                    backfill = new_top + backfill
+                    # (sem live: só registra o estado, nada é baixado)
+                    backfill = (new_top + backfill) if LIVE_ENABLED else []
                     new_top = []
                 # aviso imediato no ticker: o vídeo JÁ está no canal, mesmo
                 # que o processamento (legendas etc.) ainda vá demorar
@@ -2203,10 +2217,11 @@ def watcher() -> None:
                 prune_old(playable[:MAX_VIDEOS + PRUNE_MARGIN])
                 backfill_titles(ids)
                 detect_guests()
-                detect_classic()
                 detect_digest()
-                detect_shorts()
-                sync_playlist(ids)  # cobre remoções e recupera atualizações perdidas
+                if LIVE_ENABLED:
+                    detect_classic()   # "Classic do dia" e shorts do promo
+                    detect_shorts()    # só existem para a programação da live
+                    sync_playlist(ids)  # cobre remoções e recupera atualizações perdidas
         except Exception as e:
             log(f"ERRO inesperado no monitor: {e}")
         time.sleep(CHECK_INTERVAL)
@@ -2816,7 +2831,11 @@ def check_tools() -> None:
 def main() -> None:
     check_tools()
     log(f"Canal: {CHANNEL_URL}")
-    log(f"Loop com os últimos {MAX_VIDEOS} vídeos | verificação a cada {CHECK_INTERVAL}s")
+    if LIVE_ENABLED:
+        log(f"Loop com os últimos {MAX_VIDEOS} vídeos | verificação a cada {CHECK_INTERVAL}s")
+    else:
+        log(f"LIVE DESLIGADA (LIVE_ENABLED=False): só detecção e distribuição | "
+            f"verificação a cada {CHECK_INTERVAL}s")
     log(f"Corte final: {CUT_END_SECONDS}s | Legendas: "
         f"{'ativadas (' + WHISPER_MODEL + ')' if BURN_SUBTITLES else 'desativadas'}")
     sub = ("ON" if _substack_ok() else
@@ -2831,7 +2850,7 @@ def main() -> None:
         f"classic={'ON' if CLASSIC.get('url') else 'off'} | "
         f"promo={'ON' if PROMO_ENABLED else 'off'} | "
         f"replica-shorts={'ON' if short_repost_ok() else 'off'}")
-    if LOWER_THIRD:
+    if LOWER_THIRD and LIVE_ENABLED:
         # os arquivos precisam existir E ter ao menos 1 byte antes do primeiro
         # ffmpeg com drawtext (arquivo de 0 bytes falha no CreateFileMapping)
         for f in (TICKER_FILE, ALERT_FILE, AGORA_FILE,
@@ -2846,7 +2865,11 @@ def main() -> None:
         threading.Thread(target=short_repost_watcher, daemon=True,
                          name="short_repost").start()
     try:
-        streamer()
+        if LIVE_ENABLED:
+            streamer()
+        else:
+            while True:        # só mantém as threads de detecção/worker vivas
+                time.sleep(60)
     except KeyboardInterrupt:
         log("Encerrado pelo usuário.")
     finally:

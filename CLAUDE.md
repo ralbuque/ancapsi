@@ -123,6 +123,19 @@ repetem). `playlist.txt`(+_new): troca só com FFmpeg parado (lock Windows).
 - **Título do artigo** = literal do vídeo, só caixa normalizada pela IA
   (validação: mesmas palavras ou usa o original).
 
+## Modo sem live (`LIVE_ENABLED = False`)
+
+Desliga só a transmissão: `streamer`/`ticker` não sobem, `STREAM_KEY` pode
+ficar vazio, nada de vídeo antigo é baixado para encher o ciclo (sem
+backfill), classic/promo/playlist ficam parados. Continuam: detecção de
+vídeos novos (o "conhecido" vira o topo do canal, `ids_all[:MAX_VIDEOS]`),
+download+legenda+normalização (o X e a vertical dependem do .ts/.mp4), X,
+Ayrshare, Substack e resumo, convidados, replicação de shorts. Na 1ª execução
+sem live, o topo do canal é marcado `posted` (carga inicial sem repostar);
+depois disso o `mark_posted` do topo NÃO roda (senão vídeo novo seria
+marcado antes do worker e não postaria). Todo o código da live fica
+intacto para religar com `True`.
+
 ## Operação
 
 Deploy: commit/push aqui → `git pull` no VPS → reiniciar o script
