@@ -102,6 +102,8 @@ SHORT_REPOST = {
 # Conecte as contas no painel da Ayrshare e cole a API Key aqui.
 AYRSHARE_ENABLED = False
 AYRSHARE_API_KEY = ""
+AYRSHARE_PROFILE_KEY = ""   # Profile Key do perfil com as contas do canal (plano
+                            # Business, "Profile Key" no painel); vazio = perfil principal
 AYR_PLATFORMS = ["instagram", "tiktok", "youtube"]  # youtube = Shorts no canal
 AYR_CAPTION_TEMPLATE = "{title}"
 AYR_COMMENT_TEMPLATE = "Veja o vídeo completo em {url}"

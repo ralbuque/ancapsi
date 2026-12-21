@@ -99,6 +99,7 @@ X_REPLY_TEMPLATE = _get("X_REPLY_TEMPLATE", "Veja o vídeo completo em {url}")
 # novo do canal principal, com legenda re-queimada e 1º comentário com o link
 AYRSHARE_ENABLED = _get("AYRSHARE_ENABLED", False)
 AYRSHARE_API_KEY = _get("AYRSHARE_API_KEY", "")
+AYRSHARE_PROFILE_KEY = _get("AYRSHARE_PROFILE_KEY", "")  # perfil (Business) das contas
 AYR_PLATFORMS = _get("AYR_PLATFORMS", ["instagram", "tiktok"])
 AYR_CAPTION_TEMPLATE = _get("AYR_CAPTION_TEMPLATE", "{title}")
 AYR_COMMENT_TEMPLATE = _get("AYR_COMMENT_TEMPLATE",
@@ -1128,11 +1129,14 @@ def ayrshare_post(video_path: Path, caption: str, comment: str,
     platforms: lista de plataformas (padrão AYR_PLATFORMS);
     profile_key: Profile-Key de outro perfil da Ayrshare (contas de outro
     canal) — vazio usa o perfil principal; fb_reels: Facebook como Reels;
-    api_key: API key de OUTRA conta Ayrshare (vazio = AYRSHARE_API_KEY)."""
+    api_key: API key de OUTRA conta Ayrshare (vazio = AYRSHARE_API_KEY).
+    Sem profile_key, usa AYRSHARE_PROFILE_KEY (perfil das contas do canal
+    principal); vazio = perfil principal da conta."""
     import requests
     hdr = {"Authorization": f"Bearer {api_key or AYRSHARE_API_KEY}"}
-    if profile_key:
-        hdr["Profile-Key"] = profile_key
+    pk = profile_key or ("" if api_key else AYRSHARE_PROFILE_KEY)
+    if pk:
+        hdr["Profile-Key"] = pk
     platforms = platforms or AYR_PLATFORMS
     r = requests.get("https://api.ayrshare.com/api/media/uploadUrl",
                      params={"contentType": "video/mp4",

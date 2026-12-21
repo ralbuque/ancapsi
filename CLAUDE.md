@@ -73,7 +73,9 @@ artigo Substack → registra p/ resumo do dia. `mark_posted` ANTES de postar
   `amplify_video` (conta Premium); limite da conta 10 min (fallback lê o
   limite do erro). Pay-per-use: post ~US$0,015; com link ~US$0,20 (por isso
   link vai no reply).
-- **Ayrshare**: API key; YouTube em chamada SEPARADA de instagram/tiktok
+- **Ayrshare**: API key + `AYRSHARE_PROFILE_KEY` (as contas do ANCAPSU ficam
+  num perfil da conta Business; o cabeçalho `Profile-Key` vai em todas as
+  chamadas); YouTube em chamada SEPARADA de instagram/tiktok
   (título ≤80 chars, a Ayrshare anexa #Shorts; visibility public!).
   Comentário TikTok falha (restrição da plataforma) — aviso esperado.
 - **Substack**: cookie `substack.sid` (login/senha cai em captcha no VPS).
