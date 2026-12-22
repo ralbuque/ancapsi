@@ -166,14 +166,29 @@ pelo Agendador de Tarefas, "executar esteja o usuário conectado ou não").
 Desliga só a transmissão: `streamer`/`ticker` não sobem, `STREAM_KEY` pode
 ficar vazio, nada de vídeo antigo é baixado para encher o ciclo (sem
 backfill), promo/playlist ficam parados. Continuam: detecção de
-vídeos novos (o "conhecido" vira o topo do canal, `ids_all[:MAX_VIDEOS]`),
+vídeos novos (`detect_main`, ver abaixo),
 download+legenda+normalização (o X e a vertical dependem do .ts/.mp4), X,
 Ayrshare, Substack e resumo, convidados E classic do dia (ambos postam no X
-e o classic/convidados no Substack), replicação de shorts. Na 1ª execução
-sem live, o topo do canal é marcado `posted` (carga inicial sem repostar);
-depois disso o `mark_posted` do topo NÃO roda (senão vídeo novo seria
-marcado antes do worker e não postaria). Todo o código da live fica
+e o classic/convidados no Substack), replicação de shorts. Todo o código da live fica
 intacto para religar com `True`.
+
+**Como decide o que é novo (`detect_main`)**: consulta cada vídeo da listagem
+uma vez e guarda em `titles.json["main"]["status"]`: `locked` (exclusivo para
+membros, reconsulta com recuo), `new` (a distribuir; sobrevive a reinício e
+falhas), `sent` (gravado ANTES de postar) ou `old`. Vira `new` se ficou público
+depois de `main.since` (1º início desta versão) e há menos de
+`NEW_MAX_AGE_HOURS` (24), ou se foi visto `locked` nas últimas 24 h. NÃO usar
+posição na listagem nem `posted` aqui: até 22/12/2026 usava, e o vídeo
+exclusivo, que aparece na lista horas antes de abrir, já contava como conhecido
+ou postado; quando abria, era ignorado ou saía como "reposição de vídeo
+antigo". Vídeo público desde o início também se perdia: (a) reinício ou falha no
+download o deixavam em `order`, logo "conhecido"; (b) uma leitura falha do
+`titles.json` parecia "1ª execução" e marcava os 20 do topo como postados,
+inclusive o que estava sendo transcrito. Por isso `_load_titles` insiste e, se
+não conseguir ler, levanta erro em vez de devolver estado vazio. Com a live ligada, a lógica antiga continua valendo.
+`python ancapsi.py publicar <id ou link>` distribui um vídeo que ficou para
+trás: anota em `publicar.txt`, e o programa em execução processa do zero
+(recusa os `sent`; os publicados por versões anteriores ele não reconhece).
 
 ## Operação
 

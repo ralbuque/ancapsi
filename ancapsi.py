@@ -71,6 +71,9 @@ PRUNE_MARGIN = _get("PRUNE_MARGIN", 3)
 # (já houve 26 agendados) para o ciclo continuar com 20 vídeos públicos
 FETCH_WINDOW_EXTRA = _get("FETCH_WINDOW_EXTRA", 30)
 CHECK_INTERVAL = _get("CHECK_INTERVAL", 300)
+# sem live: vídeo público há mais tempo que isto não é distribuído sozinho
+# (evita uma enxurrada de posts atrasados depois de uma parada longa)
+NEW_MAX_AGE_HOURS = _get("NEW_MAX_AGE_HOURS", 24)
 BUMPER_SOURCE_NAME = _get("BUMPER_SOURCE_NAME", "vinheta.mp4")
 CUT_END_SECONDS = _get("CUT_END_SECONDS", 10)
 BURN_SUBTITLES = _get("BURN_SUBTITLES", True)
@@ -275,6 +278,7 @@ AGORA_FILE = BASE_DIR / "agora.txt"          # título do item em exibição
 CLOCK_DATE_FILE = BASE_DIR / "data.txt"      # data (fuso convertido)
 CLOCK_TIME_FILE = BASE_DIR / "hora.txt"      # hora (fuso convertido)
 TITLES_FILE = BASE_DIR / "titles.json"       # títulos recentes p/ o ticker
+PUBLISH_FILE = BASE_DIR / "publicar.txt"     # ids pedidos por "publicar <id>"
 SCHEDULE_FILE = BASE_DIR / "schedule.json"       # grade de exibição ativa
 SCHEDULE_PENDING = BASE_DIR / "schedule_new.json"
 DURATIONS_FILE = BASE_DIR / "durations.json"     # cache de durações
@@ -2087,6 +2091,12 @@ def worker() -> None:
             last_dl = time.time()
             kind, vid = job["kind"], job["id"]
             if kind == "main":
+                if not LIVE_ENABLED:
+                    if main_status(vid) == "sent":
+                        continue    # publicado entre a detecção e a fila
+                    # sobra de execução interrompida: sem o mp4 e o .srt não
+                    # dá para gerar a vertical e o artigo — refaz do zero
+                    safe_unlink(VIDEO_DIR / f"{vid}.ts")
                 ok, title = download_and_normalize(
                     vid, keep_temp=AYRSHARE_ENABLED or _substack_ok())
                 if not ok:
@@ -2100,8 +2110,11 @@ def worker() -> None:
                     else:
                         log(f"{vid} processado (live desligada) — distribuindo.")
                     silent = bool(job.get("cfg") and job["cfg"].get("silent"))
-                    if silent or was_posted(vid):
+                    # sem live, quem decide é o detect_main: "posted" também
+                    # guarda vídeos só vistos na listagem, nunca publicados
+                    if silent or (LIVE_ENABLED and was_posted(vid)):
                         mark_posted(vid)
+                        set_main_status(vid, "old")
                         log(f"{vid} é reposição de vídeo antigo — "
                             "sem alerta e sem repostar nas redes.")
                         safe_unlink(TMP_DIR / f"{vid}.mp4")
@@ -2109,6 +2122,7 @@ def worker() -> None:
                         safe_unlink(TMP_DIR / f"{vid}.refs.txt")
                     else:
                         mark_posted(vid)
+                        set_main_status(vid, "sent")
                         _touch_state("video")
                         transcript = srt_to_text(TMP_DIR / f"{vid}.srt")
                         post_to_x(vid, title or "")
@@ -2370,6 +2384,134 @@ def detect_roteiros() -> None:
         log(f"ERRO nos roteiros: {e}")
 
 
+# ---------------- CANAL PRINCIPAL SEM LIVE (LIVE_ENABLED=False) ---------
+# Situação de cada vídeo em titles.json["main"]["status"][id] = [situação, ts]:
+#   locked = exclusivo para membros na última checagem
+#   new    = para distribuir (fica assim até publicar, sobrevive a reinício)
+#   sent   = distribuído (gravado ANTES de postar: nunca publica em dobro)
+#   old    = já era público quando o programa começou a acompanhar, ou passou
+#            do prazo
+# A posição na listagem não serve de critério: o vídeo exclusivo aparece nela
+# horas antes de virar público, e era dado como conhecido sem ter sido postado.
+
+MAIN_PROBES = 10    # consultas de vídeo por ciclo, para não martelar o YouTube
+_MEMBERS_RE = re.compile(r"join this channel|members[- ]only|"
+                         r"channel's members|membros", re.I)
+
+
+def main_status(vid: str) -> str:
+    st = _load_titles().get("main", {}).get("status", {}).get(vid)
+    return st[0] if st else ""
+
+
+def set_main_status(vid: str, status: str) -> None:
+    with _state_lock:
+        data = _load_titles()
+        sts = data.setdefault("main", {}).setdefault("status", {})
+        sts[vid] = [status, time.time()]
+        if len(sts) > 400:
+            for k in sorted(sts, key=lambda k: sts[k][1])[:len(sts) - 400]:
+                del sts[k]
+        _save_titles(data)
+
+
+def _main_since(now: float) -> float:
+    """Início do acompanhamento: o que já era público antes não é novidade."""
+    with _state_lock:
+        data = _load_titles()
+        m = data.setdefault("main", {})
+        if "since" not in m:
+            m["since"] = now
+            _save_titles(data)
+            log("Canal principal: acompanhamento iniciado — só o que ficar "
+                "público a partir de agora é distribuído.")
+        return m["since"]
+
+
+def _read_publish_requests() -> None:
+    """Pedidos manuais (python ancapsi.py publicar <id>)."""
+    if not PUBLISH_FILE.exists():
+        return
+    ids = PUBLISH_FILE.read_text(encoding="utf-8").split()
+    for vid in dict.fromkeys(ids):
+        if main_status(vid) == "sent":
+            log(f"{vid} já foi distribuído — pedido manual ignorado.")
+            continue
+        clear_fail(vid)
+        set_main_status(vid, "new")
+        log(f"{vid}: distribuição pedida manualmente — na fila.")
+    PUBLISH_FILE.unlink()
+
+
+def detect_main(ids_all: list) -> list:
+    """Sem live: descobre os vídeos que ficaram públicos e os enfileira.
+    Retorna os ids ainda por distribuir."""
+    now = time.time()
+    max_age = NEW_MAX_AGE_HOURS * 3600
+    since = _main_since(now)
+    _read_publish_requests()
+    probes = 0
+    for vid in ids_all:
+        st, seen = (_load_titles().get("main", {}).get("status", {})
+                    .get(vid) or ["", 0])
+        if st in ("new", "sent", "old") or is_skipped(vid):
+            continue
+        # o do topo é checado sempre: exclusivo que vira público sobe para lá
+        if vid != ids_all[0] and not _fail_ok(vid, now):
+            continue
+        if probes >= MAIN_PROBES:
+            break
+        probes += 1
+        info = fetch_info(vid)
+        if "error" in info:
+            if _MEMBERS_RE.search(info["error"]):
+                if st != "locked":
+                    log(f"{vid} é exclusivo para membros — aguardando ficar "
+                        "público.")
+                set_main_status(vid, "locked")
+            else:
+                log(f"AVISO: não consegui consultar {vid}, tento de novo: "
+                    f"{info['error'].strip()[-200:]}")
+            mark_fail(vid)
+            continue
+        clear_fail(vid)
+        if 0 < info["width"] < info["height"]:
+            mark_skip(vid)      # Short do próprio canal: nunca distribui
+            log(f"{vid} é vertical (Short) — ignorado.")
+            continue
+        fresh = info["timestamp"] > max(since, now - max_age)
+        unlocked = st == "locked" and now - seen < max_age
+        if fresh or unlocked:
+            set_main_status(vid, "new")
+            save_title(vid, info["title"])
+            log(f"Vídeo novo no canal: {vid} — {info['title'][:60]}")
+        else:
+            if not info["timestamp"]:
+                log(f"AVISO: {vid} sem data de publicação — não distribuído. "
+                    f"Se for novo: python ancapsi.py publicar {vid}")
+            elif info["timestamp"] > now - 2 * 86400:
+                log(f"{vid} ficou público em "
+                    f"{datetime.fromtimestamp(info['timestamp']):%d/%m %H:%M}"
+                    ", antes do início do acompanhamento ou fora do prazo — "
+                    "não distribuído.")
+            set_main_status(vid, "old")
+
+    pend = []
+    for vid, (st, seen) in (_load_titles().get("main", {})
+                            .get("status", {}).items()):
+        if st != "new":
+            continue
+        if now - seen > max_age:
+            set_main_status(vid, "old")
+            log(f"ALERTA: {vid} não foi distribuído em {NEW_MAX_AGE_HOURS} h "
+                f"— desisti. Para publicar: python ancapsi.py publicar {vid}")
+            continue
+        pend.append(vid)
+        if _fail_ok(vid, now):
+            enqueue_job("main", vid, prio=0)
+    return pend
+
+
 def watcher() -> None:
     """Só DETECÇÃO (rápida): novidades geram aviso imediato e entram na fila;
     o worker faz o trabalho pesado sem atrasar o próximo ciclo."""
@@ -2382,80 +2524,81 @@ def watcher() -> None:
                 prepare_bumper()
             ids_all = latest_video_ids()
             if ids_all:
-                now = time.time()
-                # o ciclo da live = os MAX_VIDEOS mais recentes DISPONÍVEIS
-                # (members-only agendados não ocupam vaga)
-                playable = [i for i in ids_all
-                            if (VIDEO_DIR / f"{i}.ts").exists()]
-                ids = playable[:MAX_VIDEOS]
-                if not LIVE_ENABLED:
-                    # sem live não há "ciclo": o conhecido é o topo do canal
-                    ids = ids_all[:MAX_VIDEOS]
                 _last_ids = ids_all
-                prev_known = _load_titles().get("order", [])
-                # estoque já processado = já publicado (proteção contra
-                # repostagem quando um vídeo antigo reentra no ciclo).
-                # Sem live, "ids" é o topo do canal e inclui vídeos novos
-                # ainda não postados: só na 1ª execução (carga inicial)
-                if LIVE_ENABLED or not prev_known:
+                if not LIVE_ENABLED:
+                    pend = detect_main(ids_all)
+                    update_titles_order(ids_all[:MAX_VIDEOS],
+                                        keep_titles=pend)
+                    prune_old(pend + [
+                        i for i in ids_all if (VIDEO_DIR / f"{i}.ts").exists()
+                    ][:MAX_VIDEOS + PRUNE_MARGIN])
+                else:
+                    now = time.time()
+                    # o ciclo da live = os MAX_VIDEOS mais recentes DISPONÍVEIS
+                    # (members-only agendados não ocupam vaga)
+                    playable = [i for i in ids_all
+                                if (VIDEO_DIR / f"{i}.ts").exists()]
+                    ids = playable[:MAX_VIDEOS]
+                    prev_known = _load_titles().get("order", [])
+                    # estoque já processado = já publicado (proteção contra
+                    # repostagem quando um vídeo antigo reentra no ciclo)
                     for vid in ids:
                         if not was_posted(vid):
                             mark_posted(vid)
-                # NOVO de verdade = está ACIMA do primeiro vídeo conhecido na
-                # lista (que vem do mais novo para o mais velho); tudo abaixo
-                # de algo conhecido é conteúdo antigo
-                known = set(prev_known) | set(playable)
-                new_top = []
-                for i in ids_all:
-                    if i in known:
-                        break
-                    new_top.append(i)
-                new_top = [i for i in new_top[:MAX_VIDEOS + PRUNE_MARGIN]
-                           if not (VIDEO_DIR / f"{i}.ts").exists()
-                           and _fail_ok(i, now) and not is_skipped(i)]
-                # reposição: vídeos ANTIGOS só se faltar gente no ciclo —
-                # modo silencioso (sem alerta e sem repostar nas redes)
-                backfill = []
-                if LIVE_ENABLED and len(playable) < MAX_VIDEOS:
-                    need = MAX_VIDEOS - len(playable)
-                    backfill = [i for i in ids_all
-                                if i not in new_top
-                                and not (VIDEO_DIR / f"{i}.ts").exists()
-                                and _fail_ok(i, now)
-                                and not is_skipped(i)][:need]
-                if not prev_known:
-                    # primeira execução: nada é "novo", tudo é carga silenciosa
-                    # (sem live: só registra o estado, nada é baixado)
-                    backfill = (new_top + backfill) if LIVE_ENABLED else []
+                    # NOVO de verdade = está ACIMA do primeiro vídeo conhecido na
+                    # lista (que vem do mais novo para o mais velho); tudo abaixo
+                    # de algo conhecido é conteúdo antigo
+                    known = set(prev_known) | set(playable)
                     new_top = []
-                # aviso imediato no ticker: o vídeo JÁ está no canal, mesmo
-                # que o processamento (legendas etc.) ainda vá demorar
-                vetted = []
-                for vid in new_top:
-                    # alerta uma única vez: título já salvo = já alertado
-                    if (not was_posted(vid)
-                            and vid not in _load_titles().get("titles", {})):
-                        info = fetch_info(vid)
-                        if (info and 0 < info.get("width", 0)
-                                < info.get("height", 0)):
-                            # vertical = Short: nunca entra no ciclo
-                            mark_skip(vid)
-                            log(f"{vid} é vertical (Short) — fora do ciclo.")
-                            continue
-                        t = info.get("title", "") if info else ""
-                        if t:
-                            save_title(vid, t)
-                            set_alert(t)
-                            log(f"Vídeo novo no canal — aviso no ticker: {t[:60]}")
-                    vetted.append(vid)
-                update_titles_order(ids, keep_titles=vetted)
-                for vid in vetted:
-                    enqueue_job("main", vid, prio=0)
-                for vid in backfill:
-                    enqueue_job("main", vid, prio=1, cfg={"silent": True})
-                # margem de histerese: mantém os N+3 disponíveis mais recentes
-                prune_old(playable[:MAX_VIDEOS + PRUNE_MARGIN])
-                backfill_titles(ids)
+                    for i in ids_all:
+                        if i in known:
+                            break
+                        new_top.append(i)
+                    new_top = [i for i in new_top[:MAX_VIDEOS + PRUNE_MARGIN]
+                               if not (VIDEO_DIR / f"{i}.ts").exists()
+                               and _fail_ok(i, now) and not is_skipped(i)]
+                    # reposição: vídeos ANTIGOS só se faltar gente no ciclo —
+                    # modo silencioso (sem alerta e sem repostar nas redes)
+                    backfill = []
+                    if len(playable) < MAX_VIDEOS:
+                        need = MAX_VIDEOS - len(playable)
+                        backfill = [i for i in ids_all
+                                    if i not in new_top
+                                    and not (VIDEO_DIR / f"{i}.ts").exists()
+                                    and _fail_ok(i, now)
+                                    and not is_skipped(i)][:need]
+                    if not prev_known:
+                        # primeira execução: nada é "novo", tudo é carga silenciosa
+                        backfill = new_top + backfill
+                        new_top = []
+                    # aviso imediato no ticker: o vídeo JÁ está no canal, mesmo
+                    # que o processamento (legendas etc.) ainda vá demorar
+                    vetted = []
+                    for vid in new_top:
+                        # alerta uma única vez: título já salvo = já alertado
+                        if (not was_posted(vid)
+                                and vid not in _load_titles().get("titles", {})):
+                            info = fetch_info(vid)
+                            if (info and 0 < info.get("width", 0)
+                                    < info.get("height", 0)):
+                                # vertical = Short: nunca entra no ciclo
+                                mark_skip(vid)
+                                log(f"{vid} é vertical (Short) — fora do ciclo.")
+                                continue
+                            t = info.get("title", "") if info else ""
+                            if t:
+                                save_title(vid, t)
+                                set_alert(t)
+                                log(f"Vídeo novo no canal — aviso no ticker: {t[:60]}")
+                        vetted.append(vid)
+                    update_titles_order(ids, keep_titles=vetted)
+                    for vid in vetted:
+                        enqueue_job("main", vid, prio=0)
+                    for vid in backfill:
+                        enqueue_job("main", vid, prio=1, cfg={"silent": True})
+                    # margem de histerese: mantém os N+3 disponíveis mais recentes
+                    prune_old(playable[:MAX_VIDEOS + PRUNE_MARGIN])
+                    backfill_titles(ids)
                 detect_guests()
                 detect_classic()   # convidados e classic também vão p/ X/Substack
                 detect_digest()
@@ -2485,21 +2628,38 @@ def set_alert(title: str) -> None:
 
 
 def _load_titles() -> dict:
-    try:
-        return json.loads(TITLES_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {"order": [], "titles": {}}
+    """Só devolve estado vazio se o arquivo não existe ou está corrompido.
+    Falha de leitura passageira (no Windows, outra thread trocando o arquivo)
+    não pode parecer "primeira execução": apagaria o registro do que já foi
+    publicado."""
+    for i in range(40):
+        try:
+            return json.loads(TITLES_FILE.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            break
+        except ValueError as e:
+            log(f"ERRO: titles.json corrompido, recomeçando o estado: {e}")
+            break
+        except OSError:
+            if i == 39:
+                raise
+            time.sleep(0.05)
+    return {"order": [], "titles": {}}
 
 
 def _save_titles(data: dict) -> None:
     tmp = TITLES_FILE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    for _ in range(10):
+    for i in range(40):
         try:
             tmp.replace(TITLES_FILE)
             return
         except OSError:
-            time.sleep(0.05)  # leitor concorrente segura o arquivo no Windows
+            # leitor concorrente segura o arquivo no Windows. Desistir calado
+            # perderia o registro "sent", e o vídeo sairia em dobro
+            if i == 39:
+                raise
+            time.sleep(0.05)
 
 
 def save_title(video_id: str, title: str) -> None:
@@ -2631,23 +2791,25 @@ def get_duration_cached(p: Path) -> float:
 
 
 def fetch_info(vid: str) -> dict:
-    """Título e dimensões de um vídeo (sem baixar), sempre em UTF-8."""
+    """Título, dimensões e data de um vídeo (sem baixar), sempre em UTF-8.
+    Se a consulta falha, devolve só {"error": mensagem}."""
     TMP_DIR.mkdir(exist_ok=True)
     out = TMP_DIR / f"t_{vid}.info.json"
-    run(ytdlp_cmd() + ["--skip-download", "--write-info-json",
-                       "-o", str(TMP_DIR / f"t_{vid}"),
-                       f"https://www.youtube.com/watch?v={vid}"])
+    r = run(ytdlp_cmd() + ["--skip-download", "--write-info-json",
+                           "-o", str(TMP_DIR / f"t_{vid}"),
+                           f"https://www.youtube.com/watch?v={vid}"])
     if out.exists():
         try:
             j = json.loads(out.read_text(encoding="utf-8"))
             return {"title": j.get("title", ""),
                     "width": j.get("width") or 0,
-                    "height": j.get("height") or 0}
-        except Exception:
-            return {}
+                    "height": j.get("height") or 0,
+                    "timestamp": j.get("timestamp") or 0}
+        except Exception as e:
+            return {"error": str(e)}
         finally:
             safe_unlink(out)
-    return {}
+    return {"error": r.stderr or "sem resposta do yt-dlp"}
 
 
 def fetch_title(vid: str) -> str:
@@ -3143,6 +3305,21 @@ if __name__ == "__main__":
         notify("TV ANCAPSU: teste de alerta", "Se você recebeu isto, os "
                "avisos de erro estão funcionando.")
         print("enviado (veja e-mail/Telegram)")
+        sys.exit(0)
+    if len(sys.argv) >= 2 and sys.argv[1] == "publicar":
+        # distribui vídeos do canal principal que ficaram para trás:
+        #   python ancapsi.py publicar <id ou link> [outros...]
+        # só anota o pedido; quem publica é o programa em execução
+        if LIVE_ENABLED:
+            sys.exit("'publicar' só funciona com LIVE_ENABLED = False.")
+        found = [re.search(r"(?:^|v=|youtu\.be/)([\w-]{11})(?:$|[?&])", a)
+                 for a in sys.argv[2:]]
+        if not found or not all(found):
+            sys.exit("Uso: python ancapsi.py publicar <id ou link do vídeo>")
+        with PUBLISH_FILE.open("a", encoding="utf-8") as fh:
+            fh.write("".join(m.group(1) + "\n" for m in found))
+        print(f"{len(found)} pedido(s) anotado(s). O programa em execução "
+              f"começa em até {CHECK_INTERVAL // 60} min.")
         sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "repost":
         # teste manual da replicação: python ancapsi.py repost <id_do_short>

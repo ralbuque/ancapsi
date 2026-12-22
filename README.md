@@ -82,6 +82,8 @@ Detalhes: contas comuns só aceitam vídeos de até 2min20s — o script corta o
 
 **Importante:** na primeira execução o script registra os vídeos já existentes no canal sem publicá-los; só o que for lançado depois é distribuído.
 
+**Publicar um vídeo que ficou para trás** (com `LIVE_ENABLED = False`): com o programa rodando, abra outro terminal na mesma pasta e use `python ancapsi.py publicar <id ou link>`. O que esta versão já distribuiu não sai em dobro.
+
 ## Observações importantes
 
 - **Espaço em disco**: 20 vídeos a ~4,5 Mbps ocupam na faixa de 0,5–2 GB no total (depende da duração). O script apaga automaticamente os que saem do loop.
