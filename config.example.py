@@ -212,13 +212,41 @@ ROTEIROS = {
     "enabled": True,
     "hora": 7,              # hora de Brasília (CLOCK_UTC_OFFSET)
     "quantidade": 3,        # roteiros por dia
-    "max_palavras": 500,    # LIMITE de tamanho: 500 = ~1/3 de um vídeo normal
-                            # (~3 min 20 s); o normal do canal é ~1.470
+    "max_palavras": 600,    # LIMITE de tamanho, já com a chamada fixa (~65):
+                            # 600 = ~4 min; o normal do canal é ~1.470
     # "esforco": "medium",  # low / medium / high: mais alto = mais caro
     # "max_buscas": 6,      # buscas na internet por roteiro
     # "max_idade_dias": 2,  # ignora notícias mais antigas
     # "modelo": "claude-opus-5-6",
-    # "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSU.",
+    # Chamada fixa (data, quem sugeriu, like): veja "chamada" em
+    # roteiros.PADROES; pode copiar para cá e mudar o texto.
+    # "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSI",
+}
+
+# --- Narração dos roteiros com o ElevenLabs (narracao.py) ---
+# Cada roteiro novo é narrado nas vozes de "usar". Sem api_key, fica desligada.
+# Chave: elevenlabs.io > Developers > API Keys.
+# Achar vozes:   python narracao.py vozes feminina
+# Testar vozes:  python narracao.py amostra      (uma frase, ~1 centavo cada)
+NARRACAO = {
+    "enabled": True,
+    "api_key": "",
+    "usar": ["feminina"],       # ["masculina"], ou as duas para comparar
+    "vozes": {
+        # "genero": "f" adapta o texto antes: "obrigado" vira "obrigada" etc.
+        "masculina": {"voice_id": "", "genero": "m"},
+        "feminina": {"voice_id": "IWjNPa0ORoXjItd6yur0", "genero": "f",
+                     # começo da chamada, no lugar do Peter
+                     "apresentacao": "Eu sou a Sibila Delfos, esse é o "
+                                     "canal ANCAPSI"},
+        # Voz masculina que não é a sua: dê a ela uma "apresentacao" também.
+        # Ajuste fino, em qualquer voz:
+        # "ajustes": {"stability": 0.5, "similarity_boost": 0.75},
+    },
+    # "modelo": "eleven_multilingual_v2",   # "eleven_v4" é mais expressivo
+    # palavras que a voz lê errado: como está escrito -> como deve soar.
+    # ANCAPSI e visaolibertaria.com já estão no programa.
+    "pronuncia": {},
 }
 
 # --- Avisos de erro (e-mail e/ou Telegram) ---

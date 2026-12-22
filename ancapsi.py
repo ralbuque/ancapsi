@@ -279,6 +279,7 @@ CLOCK_DATE_FILE = BASE_DIR / "data.txt"      # data (fuso convertido)
 CLOCK_TIME_FILE = BASE_DIR / "hora.txt"      # hora (fuso convertido)
 TITLES_FILE = BASE_DIR / "titles.json"       # títulos recentes p/ o ticker
 PUBLISH_FILE = BASE_DIR / "publicar.txt"     # ids pedidos por "publicar <id>"
+RECOVER_FILE = BASE_DIR / "recuperar.txt"    # pedido de "recuperar <id>"
 SCHEDULE_FILE = BASE_DIR / "schedule.json"       # grade de exibição ativa
 SCHEDULE_PENDING = BASE_DIR / "schedule_new.json"
 DURATIONS_FILE = BASE_DIR / "durations.json"     # cache de durações
@@ -953,10 +954,14 @@ def _trim_words(text: str, n: int) -> str:
 
 def substack_post(cfg: dict, title: str, subtitle: str,
                   paragraphs: list, send_email: bool,
-                  image_url: str = None) -> bool:
+                  image_url: str = None, post_date: float = None):
     """Publica um post no Substack (web-only quando send_email=False),
-    autenticando pelo cookie de sessão do navegador (substack.sid)."""
+    autenticando pelo cookie de sessão do navegador (substack.sid).
+    post_date (timestamp) publica com data retroativa, sempre sem e-mail.
+    Retorna a URL (ou True); False se certamente não publicou; None se não dá
+    para saber (a conexão caiu durante a publicação)."""
     import requests
+    issued = False
     try:
         base = cfg["publication_url"].rstrip("/")
         sid = cfg["sid"].strip()
@@ -1044,33 +1049,79 @@ def substack_post(cfg: dict, title: str, subtitle: str,
             s.get(f"{base}/api/v1/drafts/{did}/prepublish", timeout=60)
         except Exception:
             pass
+        issued = True
         r = s.post(f"{base}/api/v1/drafts/{did}/publish",
-                   json={"send": bool(send_email)}, timeout=120)
+                   json={"send": bool(send_email) and not post_date},
+                   timeout=120)
         if not r.ok:
             log(f"ERRO no Substack (publicar): {r.status_code} "
                 f"{r.text[:200]} — rascunho {did} ficou salvo.")
-            return False
+            return None if r.status_code >= 500 else False
         try:
             slug = r.json().get("slug")
         except Exception:
             slug = None
+        if post_date:
+            _substack_backdate(s, base, did, slug, post_date)
         return f"{base}/p/{slug}" if slug else True
     except Exception as e:
         log(f"ERRO no Substack: {e}")
-        return False
+        return None if issued else False
+
+
+_backdate_failed = threading.Event()
+
+
+def _substack_backdate(s, base: str, did, slug, post_date: float) -> None:
+    """Troca a data de um post já publicado. O Substack só aceita mudar a data
+    DEPOIS de publicar, e ela só vale após republicar (send=False: sem
+    e-mail). API não documentada: por isso confere a data no post público.
+    Se não der certo, liga _backdate_failed (a recuperação para)."""
+    want = datetime.fromtimestamp(post_date, timezone.utc)
+    got = None
+    try:
+        r = s.put(f"{base}/api/v1/drafts/{did}",
+                  json={"post_date": f"{want:%Y-%m-%dT%H:%M:%S}.000Z"},
+                  timeout=120)
+        if r.ok:
+            r = s.post(f"{base}/api/v1/drafts/{did}/publish",
+                       json={"send": False}, timeout=120)
+        if not r.ok:
+            log(f"ERRO no Substack (data retroativa): {r.status_code} "
+                f"{r.text[:200]}")
+        for _ in range(3):
+            r = s.get(f"{base}/api/v1/posts/{slug}", timeout=60)
+            if r.ok:
+                got = datetime.fromisoformat(
+                    r.json()["post_date"].replace("Z", "+00:00"))
+                if abs((got - want).total_seconds()) < 120:
+                    local = want + timedelta(hours=CLOCK_UTC_OFFSET)
+                    log("Substack: data do artigo ajustada para "
+                        f"{local:%d/%m/%Y %H:%M}.")
+                    return
+            time.sleep(5)
+    except Exception as e:      # noqa: BLE001 — o artigo já está no ar
+        log(f"ERRO no Substack (data retroativa): {e}")
+    _backdate_failed.set()
+    log(f"ERRO: o artigo {base}/p/{slug} saiu, mas não confirmei a data "
+        f"original ({want:%d/%m/%Y}). No ar: "
+        f"{got.strftime('%d/%m/%Y') if got else 'não consegui ler'}.")
 
 
 def publish_video_article(video_id: str, title: str, transcript: str,
                           cfg: dict = None,
-                          register_digest: bool = True) -> None:
+                          register_digest: bool = True,
+                          post_date: float = None):
     """Artigo do vídeo, publicado web-only por padrão. cfg permite o
-    Substack próprio de um canal convidado (sem resumo diário)."""
+    Substack próprio de um canal convidado (sem resumo diário).
+    post_date e retorno: ver substack_post."""
     sub = cfg or SUBSTACK
     if not _sub_cfg_ok(sub):
-        return
+        return False
     if not transcript or len(transcript) < 200:
         log(f"Substack: transcrição de {video_id} insuficiente — sem artigo.")
-        return
+        return False
+    posted = False
     try:
         url = f"https://youtu.be/{video_id}"
         system = (
@@ -1102,7 +1153,7 @@ def publish_video_article(video_id: str, title: str, transcript: str,
         art = _parse_sections(out or "")
         if not art["artigo"]:
             log(f"Substack: IA não gerou artigo para {video_id}.")
-            return
+            return False
         # título do vídeo com caixa normalizada pela IA — mas SÓ se as
         # palavras forem idênticas (senão, vale o título original literal)
         def _norm(s):
@@ -1127,13 +1178,15 @@ def publish_video_article(video_id: str, title: str, transcript: str,
         posted = substack_post(sub, titulo, art["resumo"], paras,
                                send_email=send,
                                image_url=f"https://i.ytimg.com/vi/{video_id}/"
-                                         "maxresdefault.jpg")
+                                         "maxresdefault.jpg",
+                               post_date=post_date)
         if posted:
             _touch_state("article")
             log(f"Substack: artigo publicado "
-                f"({'com e-mail' if send else 'web-only'}): {titulo[:60]}")
+                f"({'com e-mail' if send and not post_date else 'web-only'}): "
+                f"{titulo[:60]}")
             if not register_digest:
-                return
+                return posted
             with _state_lock:
                 data = _load_titles()
                 pend = data.setdefault("digest_pending", [])
@@ -1145,6 +1198,7 @@ def publish_video_article(video_id: str, title: str, transcript: str,
                 _save_titles(data)
     except Exception as e:
         log(f"ERRO no artigo de {video_id}: {e}")
+    return posted
 
 
 def _digest_image(today: str):
@@ -1850,11 +1904,12 @@ def post_to_x(video_id: str, title: str, src_dir: Path = None,
 
 # ---------------------------- MONITOR ---------------------------------
 
-def latest_video_ids() -> list:
-    """IDs dos últimos MAX_VIDEOS uploads do canal, do mais novo ao mais antigo."""
+def latest_video_ids(limit: int = None) -> list:
+    """IDs dos últimos uploads do canal, do mais novo ao mais antigo."""
     r = run(ytdlp_cmd() + [
         "--flat-playlist",
-        "--playlist-end", str(MAX_VIDEOS + PRUNE_MARGIN + FETCH_WINDOW_EXTRA),
+        "--playlist-end", str(limit or MAX_VIDEOS + PRUNE_MARGIN
+                              + FETCH_WINDOW_EXTRA),
         "--print", "%(id)s", CHANNEL_URL,
     ])
     if r.returncode != 0:
@@ -2164,6 +2219,8 @@ def worker() -> None:
                 safe_unlink(TMP_DIR / f"{vid}.mp4")
                 safe_unlink(TMP_DIR / f"{vid}.srt")
                 safe_unlink(TMP_DIR / f"{vid}.refs.txt")
+            elif kind == "recover":
+                process_recover(vid)
             elif kind == "digest":
                 run_digest(vid)  # vid = data do dia
             elif kind == "short":
@@ -2512,6 +2569,168 @@ def detect_main(ids_all: list) -> list:
     return pend
 
 
+# ------------------- RECUPERAÇÃO DE VÍDEOS ATRASADOS -------------------
+# python ancapsi.py recuperar <id> [quantos]: artigo no Substack, com a data
+# original e sem e-mail, para cada vídeo do <id> até hoje que não foi
+# distribuído. Nada vai para as redes. A fila fica em titles.json["recover"] e
+# roda com a menor prioridade, um por vez: vídeo novo espera no máximo um.
+
+RECOVER_TRIES = 5       # falhas seguidas do mesmo vídeo até desistir dele
+
+
+def _recover_update(fn) -> None:
+    with _state_lock:
+        data = _load_titles()
+        fn(data.setdefault("recover", {"ids": []}))
+        _save_titles(data)
+
+
+def _recover_drop(vid: str) -> None:
+    _recover_update(lambda q: q.update(
+        ids=[i for i in q["ids"] if i != vid]))
+
+
+def _recover_stop(why: str) -> None:
+    left = len(_load_titles().get("recover", {}).get("ids", []))
+    _recover_update(lambda q: q.update(ids=[]))
+    log(f"ERRO: recuperação interrompida, faltavam {left}: {why} Para "
+        "continuar, rode o comando recuperar de novo: o que saiu não repete.")
+
+
+def _read_recover_request() -> None:
+    if not RECOVER_FILE.exists():
+        return
+    parts = RECOVER_FILE.read_text(encoding="utf-8").split()
+    first, limit = parts[0], int(parts[1]) if len(parts) > 1 else 0
+    if not _substack_ok():
+        RECOVER_FILE.unlink()
+        log("ERRO: recuperação pedida, mas o Substack não está configurado.")
+        return
+    ids = latest_video_ids(500)
+    if not ids:
+        return      # canal fora do ar: tenta no próximo ciclo
+    RECOVER_FILE.unlink()
+    if first not in ids:
+        log(f"ERRO: {first} não está entre os últimos {len(ids)} vídeos do "
+            "canal — nada a recuperar.")
+        return
+    sts = _load_titles().get("main", {}).get("status", {})
+    todo = [i for i in reversed(ids[:ids.index(first) + 1])
+            if sts.get(i, [""])[0] not in ("sent", "new", "locked")
+            and not is_skipped(i)]
+    if limit:
+        todo = todo[:limit]
+    for vid in todo:
+        clear_fail(vid)
+    _backdate_failed.clear()
+    _recover_update(lambda q: q.update(ids=todo))
+    log(f"Recuperação: {len(todo)} vídeo(s) na fila, do mais antigo ao mais "
+        "novo, só para o Substack e com a data original.")
+
+
+def detect_recover() -> None:
+    try:
+        _read_recover_request()
+        now = time.time()
+        ids = [i for i in _load_titles().get("recover", {}).get("ids", [])
+               if _fail_ok(i, now)]
+        for vid in ids[:2]:     # o 2º evita a pausa até o próximo ciclo
+            enqueue_job("recover", vid, prio=3)
+    except Exception as e:
+        log(f"ERRO na recuperação: {e}")
+
+
+def _recover_transcript(vid: str) -> dict:
+    """Título, data e transcrição, baixando só o áudio. Reaproveita o acervo.
+    Retorna {"error": ...} se a consulta ou o download falhar."""
+    saved = ACERVO_DIR / "principal" / f"{vid}.json"
+    if saved.exists():
+        info = fetch_info(vid)
+        if "error" not in info:
+            j = json.loads(saved.read_text(encoding="utf-8"))
+            if j.get("referencias"):
+                (TMP_DIR / f"{vid}.refs.txt").write_text(
+                    "\n".join(j["referencias"]), encoding="utf-8")
+            info["text"] = j.get("transcricao", "")
+        return info
+    TMP_DIR.mkdir(exist_ok=True)
+    audio, srt = TMP_DIR / f"rec_{vid}.audio", TMP_DIR / f"rec_{vid}.srt"
+    meta = TMP_DIR / f"rec_{vid}.audio.info.json"
+    try:
+        r = run(ytdlp_cmd() + ["-f", "ba/b", "--write-info-json",
+                               "-o", str(audio),
+                               f"https://www.youtube.com/watch?v={vid}"])
+        if r.returncode != 0 or not audio.exists() or not meta.exists():
+            return {"error": r.stderr or "sem resposta do yt-dlp"}
+        j = json.loads(meta.read_text(encoding="utf-8"))
+        info = {"title": j.get("title", ""),
+                "timestamp": j.get("timestamp") or 0, "text": ""}
+        refs = _parse_refs(j.get("description", ""))
+        if refs:
+            (TMP_DIR / f"{vid}.refs.txt").write_text("\n".join(refs),
+                                                    encoding="utf-8")
+        log(f"Recuperação: transcrevendo {vid} (Whisper)...")
+        if generate_srt(audio, srt):
+            save_to_acervo(vid, "principal", info["title"], refs, srt)
+            info["text"] = srt_to_text(srt)
+        return info
+    finally:
+        for f in (audio, srt, meta):
+            safe_unlink(f)
+
+
+def process_recover(vid: str) -> None:
+    q = _load_titles().get("recover", {}).get("ids", [])
+    if vid not in q:
+        return      # recuperação interrompida ou refeita
+    if main_status(vid) in ("sent", "new"):
+        _recover_drop(vid)
+        return
+    log(f"Recuperação: {vid} ({len(q)} na fila)...")
+    try:
+        info = _recover_transcript(vid)
+        if "error" in info:
+            _recover_failed(vid, info["error"].strip()[-200:])
+            return
+        if not info["timestamp"] or len(info["text"]) < 200:
+            log(f"AVISO: {vid} sem data ou sem fala suficiente — pulado.")
+            _recover_drop(vid)
+            return
+        # gravado ANTES de publicar: uma queda aqui não gera artigo em dobro
+        before = main_status(vid)
+        set_main_status(vid, "sent")
+        res = publish_video_article(vid, info["title"], info["text"],
+                                    register_digest=False,
+                                    post_date=info["timestamp"])
+        if res:
+            clear_fail(vid)
+            _recover_drop(vid)
+            if _backdate_failed.is_set():
+                _recover_stop("o Substack não aceitou a data original.")
+            elif len(q) == 1:
+                log("Recuperação concluída.")
+        elif res is None:
+            _recover_stop(f"não sei se o artigo de {vid} foi publicado; "
+                          "confira no Substack.")
+        else:
+            set_main_status(vid, before or "old")
+            _recover_failed(vid, "o artigo não foi publicado")
+    finally:
+        safe_unlink(TMP_DIR / f"{vid}.refs.txt")
+
+
+def _recover_failed(vid: str, why: str) -> None:
+    mark_fail(vid)
+    n = _load_titles().get("fail", {}).get(vid, [0])[0]
+    if n < RECOVER_TRIES:
+        log(f"AVISO: recuperação de {vid} falhou ({n} de {RECOVER_TRIES}): "
+            f"{why}")
+        return
+    clear_fail(vid)
+    _recover_drop(vid)
+    log(f"ERRO: desisti de recuperar {vid}: {why}")
+
+
 def watcher() -> None:
     """Só DETECÇÃO (rápida): novidades geram aviso imediato e entram na fila;
     o worker faz o trabalho pesado sem atrasar o próximo ciclo."""
@@ -2602,6 +2821,7 @@ def watcher() -> None:
                 detect_guests()
                 detect_classic()   # convidados e classic também vão p/ X/Substack
                 detect_digest()
+                detect_recover()
                 health_check()
                 heartbeat()
                 if LIVE_ENABLED:
@@ -3320,6 +3540,19 @@ if __name__ == "__main__":
             fh.write("".join(m.group(1) + "\n" for m in found))
         print(f"{len(found)} pedido(s) anotado(s). O programa em execução "
               f"começa em até {CHECK_INTERVAL // 60} min.")
+        sys.exit(0)
+    if len(sys.argv) >= 2 and sys.argv[1] == "recuperar":
+        # artigos atrasados no Substack, com a data original dos vídeos:
+        #   python ancapsi.py recuperar <id do 1º vídeo> [quantos]
+        ok = (len(sys.argv) in (3, 4)
+              and re.fullmatch(r"[\w-]{11}", sys.argv[2])
+              and (len(sys.argv) == 3 or sys.argv[3].isdecimal()))
+        if not ok:
+            sys.exit("Uso: python ancapsi.py recuperar <id do 1º vídeo> "
+                     "[quantos]")
+        RECOVER_FILE.write_text(" ".join(sys.argv[2:]), encoding="utf-8")
+        print("Pedido anotado. O programa em execução começa em até "
+              f"{CHECK_INTERVAL // 60} min.")
         sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "repost":
         # teste manual da replicação: python ancapsi.py repost <id_do_short>

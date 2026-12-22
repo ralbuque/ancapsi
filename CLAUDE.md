@@ -82,6 +82,25 @@ site mudar, `extrair_noticias` devolve vazio e sai um ERRO. Ricardo quer
 prints de cada passo: usar `self.p()`. O exemplo aprovado é longo de propósito
 (ensina a voz); o tamanho vem do limite no pedido.
 
+## Narração (`narracao.py`, bloco `NARRACAO`)
+
+Segunda etapa do canal de teste. `roteiros.py` chama `narrar_novo()` depois de
+gravar o estado do dia, na mesma thread; qualquer falha vira "ERRO na
+narração" e não refaz nem perde o roteiro. O roteiro é sempre escrito para o
+Peter; voz com `genero: "f"` ou `apresentacao` passa por `adaptar()` (Claude),
+e `conferir_adaptacao()` recusa se números ou marcações mudarem ou se mais de
+25% do texto for trocado. Assim o mesmo roteiro pode ser comparado em várias
+vozes. A chamada (apresentação, data, quem sugeriu, like) é texto fixo:
+`montar_chamada()` monta e a IA só marca o lugar com [CHAMADA]; a de cada voz
+troca a do Peter. Grafias para a fala (ANCAPSÍ, "visão libertaria ponto com")
+ficam em `PRONUNCIA` e só valem no áudio. A narração feminina é OPCIONAL (pedido do Ricardo): padrão `masculina`.
+A narradora é a Sibila Delfos, do canal ANCAPSI (escolha dele, 22/12/2026).
+Saída em `roteiros/<data>/audio/` (subpasta de propósito: `roteiros_recentes`
+lê todo `<data>/*.json`). O `.txt` manda: se existe, é ele que é falado. O
+`.json` traz o tempo de cada palavra e de cada [NA TELA], para as próximas
+etapas. As vozes "Default" do ElevenLabs acabam em 31/12/2026: usar vozes da
+biblioteca (exigem plano pago na API) ou clone.
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para
@@ -189,6 +208,14 @@ não conseguir ler, levanta erro em vez de devolver estado vazio. Com a live lig
 `python ancapsi.py publicar <id ou link>` distribui um vídeo que ficou para
 trás: anota em `publicar.txt`, e o programa em execução processa do zero
 (recusa os `sent`; os publicados por versões anteriores ele não reconhece).
+
+**Recuperar atrasados**: `python ancapsi.py recuperar <id do 1º vídeo> [quantos]`
+põe em `titles.json["recover"]` todos os vídeos dali até hoje que não estão
+`sent`. Só Substack (baixa o áudio, transcreve, publica), sem e-mail, fora do
+resumo do dia, com a data original; prioridade 3, atrás de tudo. Data
+retroativa: publicar com `send:false`, `PUT /drafts/{id} {post_date}` e
+republicar com `send:false`; a API não é documentada, então o código confere a
+data no post público e PARA a recuperação se ela não pegar.
 
 ## Operação
 

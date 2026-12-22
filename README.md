@@ -66,6 +66,15 @@ Todo dia, a partir das 7h de Brasília, o `roteiros.py` escolhe 3 notícias do V
 - Estilo: edite `roteiros_estilo.md`; o exemplo aprovado fica em `roteiros_exemplo.md`.
 - Gerar agora: `python ancapsi.py roteiros`. Cada passo aparece no console e no `log.txt` com `[roteiros]`.
 
+## Narração com o ElevenLabs
+
+Depois de cada roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/audio/`, nas vozes de `NARRACAO["usar"]` do `config.py`. Voz com `"genero": "f"` recebe o texto adaptado para narradora. Se a narração falhar, o roteiro continua entregue.
+
+- Achar uma voz: `python narracao.py vozes feminina`. Copie o `voice_id` para o `config.py`.
+- Comparar vozes gastando pouco: `python narracao.py amostra`.
+- Narrar os roteiros do último dia: `python narracao.py narrar`, com `--voz feminina` para escolher a voz ou `--so-texto` para só ver o texto adaptado.
+- Corrigir uma fala: edite o `.txt` em `audio/` e narre de novo. O que não mudou não é cobrado outra vez.
+
 ## Publicação automática no X (opcional)
 
 Com `X_ENABLED = True` no `config.py`, cada vídeo novo processado (já cortado e legendado) é postado no X com o título do vídeo. Requer `python -m pip install tweepy`.
@@ -83,6 +92,8 @@ Detalhes: contas comuns só aceitam vídeos de até 2min20s — o script corta o
 **Importante:** na primeira execução o script registra os vídeos já existentes no canal sem publicá-los; só o que for lançado depois é distribuído.
 
 **Publicar um vídeo que ficou para trás** (com `LIVE_ENABLED = False`): com o programa rodando, abra outro terminal na mesma pasta e use `python ancapsi.py publicar <id ou link>`. O que esta versão já distribuiu não sai em dobro.
+
+**Recuperar artigos atrasados no Substack**, com a data original dos vídeos, sem e-mail e sem redes: `python ancapsi.py recuperar <id do primeiro vídeo que faltou> [quantos]`. Teste com `1` no final antes de pedir todos.
 
 ## Observações importantes
 
