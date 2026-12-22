@@ -327,7 +327,7 @@ class Enviador:
                       "")
         autor = (rot["pauta"].get("autor") or "").strip()
         fim = ["Notícia sugerida" + (f" por {autor}" if autor else "")
-               + " em https://visaolibertaria.com", self.cfg["aviso_ia"]]
+               + " em https://ancap.si", self.cfg["aviso_ia"]]
         creditos = self.creditos(plano)
         if creditos:
             fim.insert(0, "Imagens:\n" + "\n".join(creditos))
