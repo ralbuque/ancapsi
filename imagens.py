@@ -73,6 +73,7 @@ MAX_CANDIDATAS = 80             # imagens em um pedido ao Claude
 LARGURA_MINIMA = 1000
 # com o e-mail não confirmado o Openverse dá 10 buscas por dia; são 3 vídeos
 BUSCAS_SEM_CONFIRMAR = 3
+PACIENCIA = 600                 # segundos insistindo com fonte sobrecarregada
 LIMITE_ARQUIVO = 40 * 1024 * 1024
 LICENCA_LIVRE = re.compile(r"(cc0|public domain|cc[ -]by[ -]\d)", re.I)
 ESTILO_IA = (
@@ -84,6 +85,10 @@ ESTILO_IA = (
 
 class ErroImagem(Exception):
     pass
+
+
+class Ocupado(ErroImagem):
+    """A fonte pediu para esperar: vale tentar de novo mais tarde."""
 
 
 def configuracao() -> dict:
@@ -283,6 +288,9 @@ class Buscador:
         fontes = [("Commons", self._commons, "foto")]
         if self.cfg["openverse_id"] and self.cfg["openverse_secret"]:
             fontes.append(("Openverse", self._openverse, "banco"))
+        else:
+            self.p("  Openverse fora: falta openverse_id ou openverse_secret "
+                   "no bloco IMAGENS do config.py")
         if self.cfg["pexels_key"]:
             fontes.append(("Pexels", self._pexels, "banco"))
         self.p("  buscando em: página da notícia, "
@@ -298,17 +306,42 @@ class Buscador:
                     fotos_pag[pag] = self._pagina(paginas[pag])
                 if fotos_pag[pag]:
                     achadas.append({**fotos_pag[pag], "cena": n})
-            for fonte, busca, campo in fontes:
-                termo = x[campo]
-                if not termo or falhas.get(fonte, 0) >= 2 or (
-                        fonte == "Openverse" and com_openverse is not None
-                        and n not in com_openverse):
-                    continue
+        fila = [(n, fonte, busca, x[campo]) for n, x in enumerate(pedidos)
+                for fonte, busca, campo in fontes
+                if x[campo] and (fonte != "Openverse" or com_openverse is None
+                                 or n in com_openverse)]
+        # foto genérica que nenhum banco vai procurar: o Commons também tem
+        com_banco = {f[0] for f in fila if f[1] != "Commons"}
+        fila += [(n, "Commons", self._commons, x["banco"])
+                 for n, x in enumerate(pedidos)
+                 if x["banco"] and n not in com_banco]
+        for fonte, _, _ in fontes:
+            self.p(f"  {fonte}: {sum(f[1] == fonte for f in fila)} buscas "
+                   "planejadas")
+        limite, adiadas = time.time() + PACIENCIA, []
+        while fila:
+            n, fonte, busca, termo = fila.pop(0)
+            if falhas.get(fonte, 0) < 2:
                 try:
                     itens = busca(termo)
+                except Ocupado as e:
+                    # sobrecarga passa: a busca vai uma vez para o fim da fila
+                    volta = ((n, fonte, termo) not in adiadas
+                             and time.time() < limite)
+                    self.p(f"  AVISO: {fonte}: \"{termo}\" não respondeu: {e}"
+                           + (" | tento de novo no fim" if volta else ""))
+                    if volta:
+                        adiadas.append((n, fonte, termo))
+                        fila.append((n, fonte, busca, termo))
+                    elif time.time() >= limite:
+                        falhas[fonte] = 2
+                        self.p(f"  AVISO: desisto do {fonte} neste vídeo")
+                    continue
                 except ErroImagem as e:
-                    falhas[fonte] = falhas.get(fonte, 0) + 1    # duas seguidas: desiste dela
-                    self.p(f"  AVISO: {fonte}: \"{termo}\" falhou: {e}")
+                    falhas[fonte] = falhas.get(fonte, 0) + 1
+                    self.p(f"  AVISO: {fonte}: \"{termo}\" falhou: {e}"
+                           + (f" | desisto do {fonte} neste vídeo"
+                              if falhas[fonte] >= 2 else ""))
                     continue
                 falhas[fonte] = 0
                 for item in itens:
@@ -340,7 +373,7 @@ class Buscador:
             else:
                 if r.ok:
                     return r
-                falha = f"HTTP {r.status_code}: {r.text[:200]}"
+                falha = f"HTTP {r.status_code}: {motivo(r.text)}"
                 if r.status_code != 429 and r.status_code < 500:
                     raise ErroImagem(falha)
                 pedida = r.headers.get("Retry-After", "")
@@ -351,7 +384,7 @@ class Buscador:
                     espera = min(int(pedida), 60)
             if tentativa == 1:
                 time.sleep(espera)
-        raise ErroImagem(falha)
+        raise (Ocupado if falha.startswith("HTTP 429") else ErroImagem)(falha)
 
     def _json(self, metodo: str, url: str, **kw) -> dict:
         try:
@@ -374,19 +407,37 @@ class Buscador:
     def _commons(self, termo: str) -> list:
         params = {
             "action": "query", "format": "json", "formatversion": 2,
-            "generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
-            "gsrsearch": f"{termo} filetype:bitmap",
             "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
             "iiurlwidth": 500, "iiextmetadatalanguage": "pt",
             "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|"
                                    "ImageDescription|DateTimeOriginal"}
-        for espera in (1, 10):      # o Wikimedia limita pedidos seguidos
+        busca = {"generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
+                 "gsrsearch": f"{termo} filetype:bitmap"}
+        # a categoria com o mesmo nome não passa pelo buscador, que é a parte
+        # que o Wikimedia trava quando está cheio
+        categoria = {"generator": "categorymembers", "gcmtype": "file",
+                     "gcmtitle": f"Category:{termo}", "gcmlimit": 50}
+        try:
+            boas = self._fotos_commons(termo, "busca", {**params, **busca})
+        except Ocupado as e:
+            self.p(f"  Commons: busca sobrecarregada ({str(e)[:80]}); tento a "
+                   f"categoria \"{termo}\"")
+            boas = self._fotos_commons(termo, "categoria",
+                                       {**params, **categoria})
+            if not boas:
+                raise
+            return boas
+        return boas or self._fotos_commons(termo, "categoria",
+                                           {**params, **categoria})
+
+    def _fotos_commons(self, termo: str, modo: str, params: dict) -> list:
+        for espera in (1, 10, 30):  # o Wikimedia limita pedidos seguidos
             time.sleep(espera)
             r = self._json("GET", COMMONS, params=params)
             if "error" not in r:
                 break
         else:
-            raise ErroImagem(str(r["error"].get("info")))
+            raise Ocupado(str(r["error"].get("info")))
         achadas = r.get("query", {}).get("pages", [])
         boas = []
         for pg in sorted(achadas, key=lambda x: x.get("index", 999)):
@@ -412,8 +463,8 @@ class Buscador:
                 "fonte": f"\"{nome}\", de {autor[:80]}, {licenca} "
                          f"{meta.get('LicenseUrl', '')} (recortada): "
                          f"{info.get('descriptionurl', '')}"})
-        self.p(f"  Commons: \"{termo}\": {len(achadas)} achadas, {len(boas)} "
-               "com licença e tamanho bons")
+        self.p(f"  Commons, {modo}: \"{termo}\": {len(achadas)} achadas, "
+               f"{len(boas)} com licença e tamanho bons")
         return boas[:3]
 
     def _acesso_openverse(self) -> dict:
@@ -593,6 +644,9 @@ class Buscador:
                 extensao(imagem)
             except ErroImagem as e:
                 self.p(f"    AVISO: {e}")
+                if "HTTP 429" in str(e):
+                    self.p("    o plano grátis do Gemini não gera imagens: "
+                           "ative o faturamento em aistudio.google.com")
                 if "HTTP 4" in str(e):      # chave, saldo ou modelo
                     break
                 continue
@@ -637,6 +691,14 @@ class Buscador:
 
 
 # ------------------------------- FUNÇÕES -------------------------------
+
+def motivo(corpo: str) -> str:
+    """Texto do erro. O do Gemini vai inteiro: o fim diz qual cota acabou."""
+    try:
+        return " ".join(json.loads(corpo)["error"]["message"].split())[:1500]
+    except (ValueError, KeyError, TypeError):
+        return corpo[:200]
+
 
 def dividir(trechos: list, palavras: list, segundos: float) -> list:
     """Cenas dos trechos sem avatar: corta no começo de uma frase perto da

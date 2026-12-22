@@ -111,7 +111,9 @@ programa enche até `fracao`; a opinião mais forte entra sempre). Os trechos de
 vão num áudio só e o vídeo que volta é recortado; o som final é sempre o MP3
 original. Cortes em quadros inteiros, para imagem e som não se afastarem. O
 resto é a manchete com crédito e legendas (.ass; `desfazer_pronuncia` volta a
-grafia normal). `automatico: False` de propósito: o Ricardo aprova o áudio antes
+grafia normal). O avatar é foto vertical e volta com faixas quase brancas dos
+lados: `faixas()` acha e `_fundo()` troca pelo fundo da manchete, na montagem,
+sem pagar outro pedido. `automatico: False` de propósito: o Ricardo aprova o áudio antes
 de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
@@ -137,6 +139,12 @@ pedem uso humano, não automático, e o Pixabay ainda veta contexto político;
 por isso o Openverse. Chave com e-mail não confirmado vale igual a anônimo: 10
 buscas/dia por IP, então o programa usa 3 por vídeo. A confirmação deles falha
 às vezes ("Invalid verification code", issue 5613 do WordPress/openverse).
+O Commons responde "Search is currently too busy" com frequência (servidor de
+nuvem): não é defeito, é `Ocupado`. O programa espera, tenta a categoria de mesmo
+nome (não passa pelo buscador) e repete no fim, por até `PACIENCIA`; antes
+desistia na 2ª recusa, e o 1º vídeo real saiu com imagem em 3 de 14 cenas. Ele
+também procura as fotos genéricas que o Openverse não vai procurar. O plano
+grátis do Gemini tem cota zero para imagens: HTTP 429 = falta faturamento.
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
