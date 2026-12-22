@@ -30,3 +30,4 @@ guests/
 *.mp4
 __pycache__/
 cookies.txt
+restarts.txt

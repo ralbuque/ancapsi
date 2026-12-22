@@ -427,6 +427,20 @@ def _touch_state(key: str) -> None:
         _save_titles(data)
 
 
+def heartbeat() -> None:
+    """Ping num serviço externo (healthchecks.io etc.) a cada ciclo do
+    monitor. Se o script morrer ou o VPS cair, os pings param e o serviço
+    avisa — o único alerta que funciona com o programa parado."""
+    url = ALERTS.get("heartbeat_url")
+    if not url:
+        return
+    try:
+        import requests
+        requests.get(url, timeout=10)
+    except Exception:       # noqa: BLE001 — nunca atrapalha o monitor
+        pass
+
+
 def health_check() -> None:
     """Vigia de silêncio: vídeos saindo mas Substack sem artigo há >36 h
     (cookie expirado passa despercebido se ninguém lê o log)."""
@@ -932,7 +946,7 @@ def substack_post(cfg: dict, title: str, subtitle: str,
                     for p in paragraphs if p.strip()]
         body = {"type": "doc", "content": content}
         draft = {"draft_title": _trim_words(title, 250),
-                 "draft_subtitle": _trim_words(subtitle or "", 280),
+                 "draft_subtitle": _trim_words(subtitle or "", 200),
                  "draft_body": json.dumps(body),
                  "type": "newsletter",
                  "audience": "everyone"}
@@ -2326,6 +2340,7 @@ def watcher() -> None:
                 detect_classic()   # convidados e classic também vão p/ X/Substack
                 detect_digest()
                 health_check()
+                heartbeat()
                 if LIVE_ENABLED:
                     detect_shorts()    # shorts do promo só existem p/ a live
                     sync_playlist(ids)  # cobre remoções e recupera atualizações perdidas

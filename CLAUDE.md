@@ -134,6 +134,11 @@ cooldown 6 h). `health_check()` no watcher: `titles.json["last_ok"]`
 {video, article}; vídeo processado há >36 h depois do último artigo →
 "ALERTA: Substack sem artigo" (típico de `substack.sid` expirado — o cookie
 dura alguns meses). `python loop_live.py alerta` manda um teste.
+**Script morto não alerta**: em dez/2026 o processo ficou 8 dias parado
+(13→21/12) sem ninguém notar. Por isso: `heartbeat()` pinga
+`ALERTS["heartbeat_url"]` (healthchecks.io) a cada ciclo do watcher, e
+`run_loop.bat` religa o script se ele cair (agendar na inicialização do VPS
+pelo Agendador de Tarefas, "executar esteja o usuário conectado ou não").
 
 ## Modo sem live (`LIVE_ENABLED = False`)
 

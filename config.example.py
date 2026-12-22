@@ -211,6 +211,12 @@ ALERTS = {
     # https://api.telegram.org/bot<TOKEN>/getUpdates
     "telegram_bot_token": "", "telegram_chat_id": "",
     "cooldown_min": 360,
+    # Heartbeat: detecta o SCRIPT PARADO / VPS fora do ar (o que nenhum
+    # alerta interno consegue). Crie um check gratuito em healthchecks.io
+    # com período 10 min e carência 15 min, e cole a URL de ping aqui;
+    # o monitor a chama a cada ciclo (CHECK_INTERVAL). Sem ping → e-mail/
+    # Telegram do próprio healthchecks.
+    "heartbeat_url": "",
 }
 
 # --- Publicação automática no X (ex-Twitter) ---
