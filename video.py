@@ -67,7 +67,6 @@ MOTORES_TESTE = ["avatar_iii", "avatar_iv"]
 SEGUNDOS_TESTE = 10
 
 L, A, FPS = 1080, 1920, 30
-MAXIMO_SHORT = 180              # segundos; acima disso não entra como Short
 # As imagens ficam numa janela, com a manchete em cima e a legenda embaixo.
 # Nada importante abaixo de ~1530 nem na borda direita: o YouTube cobre com
 # título e botões.
@@ -216,7 +215,7 @@ class Produtor:
 
     # ------------------------------ TRECHOS ----------------------------
 
-    def planejar(self, arq: Path) -> dict:
+    def planejar(self, arq: Path, vai_pagar: bool = False) -> dict:
         """Decide os trechos e prepara o áudio do avatar. Se a narração não
         mudou, mantém a escolha anterior: o avatar já pago continua valendo."""
         base = f"{arq.stem}--{roteiros.slug(self.cfg['voz'])}"
@@ -226,6 +225,15 @@ class Produtor:
         if not (mp3.exists() and dados.exists() and txt.exists()):
             raise ErroVideo(f"falta o áudio de {base}. Gere com: python "
                             f"narracao.py narrar --voz {self.cfg['voz']}")
+        duracao = segundos(mp3)
+        if duracao > roteiros.MAXIMO_SEGUNDOS:
+            passou = (f"o áudio tem {duracao:.0f}s, e o limite é "
+                      f"{roteiros.MAXIMO_SEGUNDOS}s, para caber em um Short")
+            if vai_pagar:
+                raise ErroVideo(f"{passou}. Encurte com: python narracao.py "
+                                f"narrar {arq} --voz {self.cfg['voz']}")
+            self.p(f"  AVISO: {passou}. Dá para montar e ver, mas ele não "
+                   "será enviado")
         pasta = arq.parent / "video"
         pasta.mkdir(exist_ok=True)
         nar = json.loads(dados.read_text(encoding="utf-8"))
@@ -250,7 +258,7 @@ class Produtor:
         else:
             aposentar(plano["avatar"])      # é de outra narração
             est = {"chave": chave,
-                   **self._escolher(txt, nar, segundos(mp3))}
+                   **self._escolher(txt, nar, duracao)}
             plano["wav"].unlink(missing_ok=True)
         plano["est"] = est
         total = est["trechos"][-1]["fim"]
@@ -261,9 +269,6 @@ class Produtor:
         dela = quadros_avatar(est) / FPS
         self.p(f"  ela aparece em {dela:.0f}s de {total / FPS:.0f}s "
                f"({dela * FPS / total:.0%})")
-        if total > MAXIMO_SHORT * FPS:
-            self.p(f"  AVISO: {relogio(total)} passa de 3 minutos; o YouTube "
-                   "vai tratar como vídeo comum, não como Short")
         if not plano["wav"].exists():
             self._cortar_audio(plano)
         gravar(plano)
@@ -517,7 +522,7 @@ class Produtor:
         try:
             self.p("-" * 60)
             self.p(f"VÍDEO: {arq.stem}")
-            plano = self.planejar(arq)
+            plano = self.planejar(arq, acao in ("gerar", "preparar"))
             if acao == "preparar":
                 self.p(f"  salve o vídeo do HeyGen como: {plano['avatar']}")
                 return True
