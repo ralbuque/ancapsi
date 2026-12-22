@@ -300,6 +300,25 @@ YOUTUBE = {
     # "tags": ["notícias", "libertarianismo"],
 }
 
+# --- Vídeos da Sibila no Instagram, TikTok e X, via Ayrshare (redes.py) ---
+# Use um perfil da Ayrshare só do ANCAPSI, separado do canal principal. Sem a
+# chave dele, ou com a conta errada ligada, nada é publicado.
+# Conferir as contas:  python redes.py conferir
+# Publicar:            python redes.py publicar 1   (1 = roteiro 1 do dia)
+REDES = {
+    "profile_key": "",          # Profile Key do perfil do ANCAPSI
+    # @ do ANCAPSI em cada rede; deixe vazia a que não for usar
+    "contas": {"instagram": "", "tiktok": "", "x": ""},
+    # True: quando VOCÊ deixar o vídeo público no YouTube, ele sai nas redes
+    # False: só com o comando publicar
+    "automatico": True,
+    # X: a Ayrshare exige um app seu, com créditos, em console.x.com (README.md)
+    "x_client_id": "",
+    "x_client_secret": "",
+    "x_premium": True,          # False: conta comum, acima de 2min20s não vai ao X
+    # "hashtags": ["#noticias", "#politica"],   # Instagram e TikTok, até 5
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto

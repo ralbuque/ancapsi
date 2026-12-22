@@ -2441,6 +2441,37 @@ def detect_roteiros() -> None:
         log(f"ERRO nos roteiros: {e}")
 
 
+_redes_thread = None
+_redes_espera = 0.0
+
+
+def detect_redes() -> None:
+    """Publica no Instagram, TikTok e X os vídeos da Sibila que ficaram
+    públicos no YouTube (redes.py). Em thread própria: o envio é demorado."""
+    global _redes_thread
+
+    def rodar():
+        global _redes_espera
+        try:
+            import redes
+            redes.verificar(roteiros.Gerador(
+                ROTEIROS, ANTHROPIC_API_KEY, log, notify, CLOCK_UTC_OFFSET))
+        except Exception as e:      # noqa: BLE001 — não afeta a distribuição
+            _redes_espera = time.time() + 3600
+            log(f"ERRO nas redes: {e} (nova tentativa em 1 h)")
+
+    try:
+        import roteiros
+        if time.time() < _redes_espera or (_redes_thread
+                                           and _redes_thread.is_alive()):
+            return
+        _redes_thread = threading.Thread(target=rodar, daemon=True,
+                                         name="redes")
+        _redes_thread.start()
+    except Exception as e:          # noqa: BLE001
+        log(f"ERRO nas redes: {e}")
+
+
 # ---------------- CANAL PRINCIPAL SEM LIVE (LIVE_ENABLED=False) ---------
 # Situação de cada vídeo em titles.json["main"]["status"][id] = [situação, ts]:
 #   locked = exclusivo para membros na última checagem
@@ -2738,6 +2769,7 @@ def watcher() -> None:
     VIDEO_DIR.mkdir(exist_ok=True)
     while True:
         detect_roteiros()   # antes do resto: não depende do YouTube
+        detect_redes()
         try:
             if LIVE_ENABLED:
                 prepare_bumper()

@@ -113,6 +113,21 @@ Uso:
 - Enviar: `python envio.py enviar 1`. Se cair no meio, rode de novo: continua de onde parou, sem duplicar.
 - Fazer tudo sozinho todo dia, do roteiro ao envio: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo.
 
+## Vídeos da Sibila no Instagram, TikTok e X
+
+O `redes.py` publica pela Ayrshare, em um perfil só do ANCAPSI. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
+
+1. O Instagram precisa ser conta profissional (Criador ou Empresa).
+2. Na Ayrshare, crie o perfil em **User Profiles**, troque para ele e conecte as contas do ANCAPSI em **Social Accounts**.
+3. Copie o bloco `REDES` do `config.example.py` para o `config.py` e preencha `profile_key` e o @ de cada rede em `contas`. Rede com @ vazio fica de fora.
+4. Rode `python redes.py conferir`. Se a chave faltar, ou se a conta ligada for outra, o programa se recusa a publicar.
+
+Para o X, a Ayrshare exige [um app seu](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys) com créditos pagos ao X; preencha `x_client_id` e `x_client_secret`. Vídeo acima de 2min20s exige X Premium; se a conta não for, ponha `"x_premium": False`, e ele é pulado no X. Enquanto o X não estiver ligado, Instagram e TikTok funcionam normalmente.
+
+- Ver os textos sem publicar: `python redes.py preparar 1`. Publicar na hora: `python redes.py publicar 1`.
+- Se uma rede falhar, chega um aviso e nada se repete sozinho. Veja se o vídeo saiu e rode `python redes.py publicar 1 --de-novo`: só repete onde não saiu.
+- Só por comando: `"automatico": False` no bloco `REDES`.
+
 ## Publicação automática no X (opcional)
 
 Com `X_ENABLED = True` no `config.py`, cada vídeo novo processado (já cortado e legendado) é postado no X com o título do vídeo. Requer `python -m pip install tweepy`.
