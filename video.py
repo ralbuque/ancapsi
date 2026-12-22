@@ -46,7 +46,7 @@ API = "https://api.heygen.com"
 
 PADROES = {
     "api_key": "",              # sem ela, só "preparar" e "montar"
-    "avatar_id": "3c71241e9c1f4b3a9d1470a53e744c1a",    # escolha do Ricardo
+    "avatar_id": "0feed47738ee46bca0b14d70f5ccd63d",    # Sibila no escritório
     "nome": "Sibila Delfos",    # letreiro na chamada
     "canal": "ANCAPSI",
     "voz": "feminina",          # qual narração usar (NARRACAO["vozes"])
