@@ -31,7 +31,7 @@ import secrets
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -120,7 +120,8 @@ class Enviador:
             def log_message(self, *a):  # o endereço traz o código de acesso
                 pass
 
-        srv = HTTPServer(("127.0.0.1", 0), Volta)
+        # uma por conexão: o Edge deixa uma ociosa, que travaria o shutdown()
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Volta)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         volta = f"http://127.0.0.1:{srv.server_port}"
         url = AUTORIZAR + "?" + urlencode({
