@@ -280,6 +280,22 @@ IMAGENS = {
     "contato": "",              # opcional: site ou e-mail enviado ao Wikimedia
 }
 
+# --- Envio ao canal de teste no YouTube (envio.py) ---
+# Os vídeos entram como NÃO LISTADOS; deixar público é com você, no Studio.
+# Como criar client_id e client_secret: README.md, "Envio ao YouTube".
+# Ligar ao canal (uma vez):  python envio.py autorizar
+# Enviar:                    python envio.py enviar 1   (1 = roteiro 1 do dia)
+# Com VIDEO["automatico"] = True, roteiro, narração, vídeo e envio rodam em
+# sequência todo dia, sem você mandar.
+YOUTUBE = {
+    "client_id": "",
+    "client_secret": "",
+    "canal": "@ancap_si",       # com outro canal autorizado, nada é enviado
+    "automatico": True,         # False: vídeo automático, mas envio manual
+    # "privacidade": "unlisted",  # ou "private"
+    # "tags": ["notícias", "libertarianismo"],
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto

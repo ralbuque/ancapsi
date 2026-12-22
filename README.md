@@ -94,6 +94,24 @@ A montagem chama o `imagens.py`, que troca a manchete por uma imagem a cada 7 se
 - Ver só as imagens, sem montar: `python video.py imagens 1`. Escolher outras: `python video.py imagens 1 --refazer`.
 - Trocar uma: ponha outra com o mesmo número na pasta `--imagens` e rode `python video.py montar 1`. Apagar o arquivo volta à manchete. Não gasta HeyGen.
 
+## Envio ao YouTube (canal de teste)
+
+O `envio.py` envia o vídeo pronto ao [@ancap_si](https://youtube.com/@ancap_si) como **não listado**, com título, descrição (fontes, créditos das imagens e aviso de IA) e thumbnail. Ele se recusa a enviar para qualquer outro canal e nunca deixa um vídeo público: isso você faz no YouTube Studio.
+
+Preparar, uma vez só, com a conta Google dona do canal:
+
+1. Crie um projeto no [modo pessoal do Google](https://console.cloud.google.com/auth/overview/personal), com cliente do tipo **Desktop**. Copie o Client ID e o Client secret para o bloco `YOUTUBE` do `config.py` (modelo no `config.example.py`).
+2. No mesmo projeto, ative a [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+3. Rode `python envio.py autorizar` e escolha o canal ANCAPSI. Dá para abrir o endereço em outro computador e colar o resultado.
+
+Se o Google recusar o canal no passo 3, ele deve ser uma "conta de marca", que o modo pessoal pode não aceitar. Nesse caso, crie outro projeto com público **External**, adicione seu e-mail como usuário de teste e use **Publish app**. Sem publicar, a autorização vence a cada 7 dias.
+
+Uso:
+
+- Ver título, descrição e thumbnail sem enviar: `python envio.py preparar 1`. Para mudar, edite o `--youtube.json` ou troque o `--capa.jpg`, na pasta `video/`.
+- Enviar: `python envio.py enviar 1`. Se cair no meio, rode de novo: continua de onde parou, sem duplicar.
+- Fazer tudo sozinho todo dia, do roteiro ao envio: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo.
+
 ## Publicação automática no X (opcional)
 
 Com `X_ENABLED = True` no `config.py`, cada vídeo novo processado (já cortado e legendado) é postado no X com o título do vídeo. Requer `python -m pip install tweepy`.

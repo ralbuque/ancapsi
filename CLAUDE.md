@@ -114,7 +114,7 @@ grafia normal). `automatico: False` de propósito: o Ricardo aprova o áudio ant
 de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
-site → `montar`. Falta: envio ao YouTube (marcar como conteúdo sintético).
+site → `montar`.
 
 ## Imagens (`imagens.py`, bloco `IMAGENS`)
 
@@ -132,6 +132,23 @@ montagem que falhar com as imagens é refeita sem elas. O `--imagens.json` tem
 tamanho diferente do gravado = trocado à mão, perde o crédito antigo. A API de
 imagem do ElevenLabs exige o plano Pro; ele tem o Creator, por isso o Gemini.
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
+
+## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
+
+Última etapa do canal de teste, que é o **@ancap_si** (não confundir com o
+principal, @ancap_su). `conferir_canal()` compara o @ da autorização com
+`YOUTUBE["canal"]` antes de todo envio e recusa qualquer outro. Sempre não
+listado, com `containsSyntheticMedia`; `public` é recusado de propósito, porque
+o Ricardo aprova no Studio, e os escopos (upload + leitura) nem permitem editar.
+`video.produzir_novo` chama `enviar_novo()`: a chave geral da cadeia diária é
+`VIDEO["automatico"]` (a que gasta). `<base>--youtube.json` guarda título, frase
+da capa, id e a sessão do envio, gravada ANTES dos bytes: cair no meio retoma e
+não duplica. `--imagens.json` → `creditos` entra na descrição (licença CC BY);
+ilegível = não envia. Regras do Google conferidas em 12/2026: desde 02/11/2026
+projeto não verificado não trava mais o vídeo como privado; 100 envios/dia;
+autorização de projeto "External" em teste vence em 7 dias. Token em
+`youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
+ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
 
 ## Autenticações (tudo no config.py, fora do Git)
 

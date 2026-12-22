@@ -265,7 +265,7 @@ class Buscador:
     def _candidatas(self, pedidos: list, paginas: list) -> list:
         """Miniaturas para o Claude ver. Uma fonte fora do ar não para as
         outras."""
-        achadas, fotos_pag, fora = [], {}, set()
+        achadas, fotos_pag, falhas = [], {}, {"Commons": 0, "Pexels": 0}
         for n, x in enumerate(pedidos):
             pag = x["pagina"]
             if pag >= 0 and (pag in fotos_pag
@@ -277,15 +277,16 @@ class Buscador:
             for fonte, busca in (("Commons", self._commons),
                                  ("Pexels", self._pexels)):
                 termo = x["foto" if fonte == "Commons" else "banco"]
-                if not termo or fonte in fora or (
+                if not termo or falhas[fonte] >= 2 or (
                         fonte == "Pexels" and not self.cfg["pexels_key"]):
                     continue
                 try:
                     itens = busca(termo)
                 except ErroImagem as e:
-                    self.p(f"  AVISO: {fonte} fora desta busca: {e}")
-                    fora.add(fonte)
+                    falhas[fonte] += 1      # duas seguidas: desiste dela
+                    self.p(f"  AVISO: {fonte}: \"{termo}\" falhou: {e}")
                     continue
+                falhas[fonte] = 0
                 for item in itens:
                     if len(achadas) >= MAX_CANDIDATAS:
                         break
@@ -344,15 +345,20 @@ class Buscador:
         return dados
 
     def _commons(self, termo: str) -> list:
-        r = self._json("GET", COMMONS, params={
+        params = {
             "action": "query", "format": "json", "formatversion": 2,
             "generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
             "gsrsearch": f"{termo} filetype:bitmap",
             "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
             "iiurlwidth": 500, "iiextmetadatalanguage": "pt",
             "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|"
-                                   "ImageDescription|DateTimeOriginal"})
-        if "error" in r:
+                                   "ImageDescription|DateTimeOriginal"}
+        for espera in (1, 10):      # o Wikimedia limita pedidos seguidos
+            time.sleep(espera)
+            r = self._json("GET", COMMONS, params=params)
+            if "error" not in r:
+                break
+        else:
             raise ErroImagem(str(r["error"].get("info")))
         achadas = r.get("query", {}).get("pages", [])
         boas = []
