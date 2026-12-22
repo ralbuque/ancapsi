@@ -71,6 +71,8 @@ CENA_MINIMA = 3.5               # segundos
 MAX_PAGINAS = 3                 # páginas fotografadas por vídeo
 MAX_CANDIDATAS = 80             # imagens em um pedido ao Claude
 LARGURA_MINIMA = 1000
+# com o e-mail não confirmado o Openverse dá 10 buscas por dia; são 3 vídeos
+BUSCAS_SEM_CONFIRMAR = 3
 LIMITE_ARQUIVO = 40 * 1024 * 1024
 LICENCA_LIVRE = re.compile(r"(cc0|public domain|cc[ -]by[ -]\d)", re.I)
 ESTILO_IA = (
@@ -285,6 +287,9 @@ class Buscador:
             fontes.append(("Pexels", self._pexels, "banco"))
         self.p("  buscando em: página da notícia, "
                + ", ".join(f[0] for f in fontes))
+        com_openverse = None        # None = todas as cenas
+        if any(f[0] == "Openverse" for f in fontes):
+            com_openverse = self._cenas_openverse(pedidos)
         for n, x in enumerate(pedidos):
             pag = x["pagina"]
             if pag >= 0 and (pag in fotos_pag
@@ -295,7 +300,9 @@ class Buscador:
                     achadas.append({**fotos_pag[pag], "cena": n})
             for fonte, busca, campo in fontes:
                 termo = x[campo]
-                if not termo or falhas.get(fonte, 0) >= 2:
+                if not termo or falhas.get(fonte, 0) >= 2 or (
+                        fonte == "Openverse" and com_openverse is not None
+                        and n not in com_openverse):
                     continue
                 try:
                     itens = busca(termo)
@@ -337,6 +344,9 @@ class Buscador:
                 if r.status_code != 429 and r.status_code < 500:
                     raise ErroImagem(falha)
                 pedida = r.headers.get("Retry-After", "")
+                if pedida.isdecimal() and int(pedida) > 300:
+                    raise ErroImagem(f"limite de pedidos esgotado; volta em "
+                                     f"{int(pedida) / 3600:.1f} h")
                 if pedida.isdecimal():
                     espera = min(int(pedida), 60)
             if tentativa == 1:
@@ -417,6 +427,24 @@ class Buscador:
                            time.time() + r.get("expires_in", 3600) - 300)
         return {"Authorization": f"Bearer {self._ficha[0]}"}
 
+    def _cota_openverse(self) -> dict:
+        return self._json("GET", f"{OPENVERSE}rate_limit/",
+                          headers=self._acesso_openverse())
+
+    def _cenas_openverse(self, pedidos: list) -> set:
+        """Cenas que podem usar o Openverse, ou None para todas. Com poucas
+        buscas, vão para as cenas em que a foto genérica é a melhor opção."""
+        try:
+            if self._cota_openverse().get("verified"):
+                return None
+        except ErroImagem as e:
+            self.p(f"  AVISO: não li a cota do Openverse: {e}")
+        com = sorted((n for n, x in enumerate(pedidos) if x["banco"]),
+                     key=lambda n: pedidos[n]["preferida"] != "banco")
+        self.p(f"  Openverse sem e-mail confirmado: só {BUSCAS_SEM_CONFIRMAR} "
+               "buscas neste vídeo")
+        return set(com[:BUSCAS_SEM_CONFIRMAR])
+
     def _openverse(self, termo: str) -> list:
         r = self._json("GET", f"{OPENVERSE}images/",
                        headers=self._acesso_openverse(), params={
@@ -465,12 +493,12 @@ class Buscador:
             self.p("Openverse: falta preencher openverse_id e "
                    "openverse_secret no bloco IMAGENS do config.py")
             return False
-        r = self._json("GET", f"{OPENVERSE}rate_limit/",
-                       headers=self._acesso_openverse())
+        r = self._cota_openverse()
         if not r.get("verified"):
             self.p("Openverse: a chave existe, mas o e-mail não foi "
-                   "confirmado; até lá são só 10 buscas por dia. Clique no "
-                   "link que eles mandaram")
+                   "confirmado; até lá são só 10 buscas por dia, e o programa "
+                   f"usa {BUSCAS_SEM_CONFIRMAR} em cada vídeo. O link só vale "
+                   "para a chave do mesmo registro")
             return False
         self.p("Openverse: chave valendo; buscas de hoje: "
                f"{r.get('requests_today') or 0}")

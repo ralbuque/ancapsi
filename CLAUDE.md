@@ -134,7 +134,9 @@ tamanho diferente do gravado = trocado à mão, perde o crédito antigo. A API d
 imagem do ElevenLabs exige o plano Pro; ele tem o Creator, por isso o Gemini.
 Banco de fotos: o Pexels parou de dar chaves (12/2026); Pixabay e Unsplash
 pedem uso humano, não automático, e o Pixabay ainda veta contexto político;
-por isso o Openverse, com chave (sem ela são 10 buscas/dia, então fica fora).
+por isso o Openverse. Chave com e-mail não confirmado vale igual a anônimo: 10
+buscas/dia por IP, então o programa usa 3 por vídeo. A confirmação deles falha
+às vezes ("Invalid verification code", issue 5613 do WordPress/openverse).
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
