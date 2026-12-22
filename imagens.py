@@ -69,7 +69,10 @@ PEXELS = "https://api.pexels.com/v1/search"
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/"
 
 FPS = 30                        # o mesmo do video.py
-JANELA_L, JANELA_A = 1920, 1080 # espaço das imagens no vídeo
+JANELA_L, JANELA_A = 1080, 780  # espaço da imagem no vídeo vertical
+# a imagem é um pouco maior que a janela e desliza 1 ponto a cada 2 quadros:
+# passo constante, para o movimento não tremer
+SOBRA_L, SOBRA_A = 1200, 866
 CENA_MINIMA = 3.5               # segundos
 MAX_PAGINAS = 3                 # páginas fotografadas por vídeo
 MAX_CANDIDATAS = 80             # imagens em um pedido ao Claude
@@ -587,7 +590,8 @@ class Buscador:
         if not endereco_publico(url):
             self.p("    AVISO: endereço inválido ou fora do ar")
             return None
-        dados, amostra = self._fotografar(navegador, url, "1280,900")
+        # página de celular, com letra legível no vídeo vertical
+        dados, amostra = self._fotografar(navegador, url, "540,1200")
         if not dados:
             return None
         return {"tipo": "página", "id": url, "dados": dados,
@@ -599,9 +603,8 @@ class Buscador:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             foto = Path(tmp) / "pagina.png"
             cmd = [navegador, "--headless=new", f"--screenshot={foto}",
-                   # 1280x900 vira 1920x1350: sobra altura para rolar devagar
                    f"--window-size={janela}",
-                   "--force-device-scale-factor=1.5",
+                   "--force-device-scale-factor=2",
                    "--hide-scrollbars", "--mute-audio", "--no-first-run",
                    "--disable-extensions", "--lang=pt-BR", "--timeout=20000",
                    f"--user-data-dir={Path(tmp) / 'perfil'}", url]
@@ -615,14 +618,19 @@ class Buscador:
             if not foto.exists():
                 self.p("    AVISO: a página não abriu")
                 return None, None
+            # só o alto, que é o que o vídeo mostra; a sobra deixa a página
+            # rolar. Avisos de cookies costumam ficar embaixo, fora do corte
+            alto = Path(tmp) / "alto.png"
             menor = Path(tmp) / "menor.jpg"     # para o Claude ver
             subprocess.run(["ffmpeg", "-y", "-nostdin", "-loglevel", "error",
-                            "-i", str(foto), "-vf", "scale=960:-2",
-                            str(menor)], capture_output=True)
-            if not menor.exists():
+                            "-i", str(foto), "-filter_complex",
+                            "crop=iw:min(ih\\,iw*5/4):0:0,split[a][b];"
+                            "[b]scale=960:-2[c]", "-map", "[a]", str(alto),
+                            "-map", "[c]", str(menor)], capture_output=True)
+            if not (alto.exists() and menor.exists()):
                 self.p("    AVISO: a foto da página saiu com defeito")
                 return None, None
-            dados, amostra = foto.read_bytes(), menor.read_bytes()
+            dados, amostra = alto.read_bytes(), menor.read_bytes()
         self.p(f"    ok, {len(dados) / 1024:.0f} KB")
         return dados, amostra
 
@@ -643,17 +651,16 @@ class Buscador:
             self.p(f"    AVISO: sem cartão de {site}: página sem título")
             return None
         jornal = jornal or site
-        larg, alt = (int(x / 1.5) for x in (JANELA_L, JANELA_A))  # sai em 1,5x
         self.p(f"  cartão: {jornal}: {titulo}")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             arq = Path(tmp) / "cartao.html"
             arq.write_text(CARTAO.format(
                 jornal=html.escape(jornal), titulo=html.escape(titulo),
                 data=html.escape(data),
-                corpo=60 if len(titulo) <= 70 else 50 if len(titulo) <= 110
-                else 42), encoding="utf-8")
-            dados, amostra = self._fotografar(navegador, arq.as_uri(),
-                                              f"{larg},{alt}")
+                corpo=40 if len(titulo) <= 70 else 33 if len(titulo) <= 110
+                else 26), encoding="utf-8")
+            dados, amostra = self._fotografar(      # a foto sai em 2x
+                navegador, arq.as_uri(), f"{SOBRA_L // 2},{SOBRA_A // 2}")
         if not dados:
             return None
         return {"tipo": "cartão", "id": f"cartao {url}", "dados": dados,
@@ -725,7 +732,7 @@ class Buscador:
                              "generationConfig": {
                                  "responseModalities": ["TEXT", "IMAGE"],
                                  "imageConfig": {
-                                     "aspectRatio": "16:9"}}})
+                                     "aspectRatio": "4:3"}}})
         for cand in r.get("candidates") or []:
             for parte in (cand.get("content") or {}).get("parts") or []:
                 if parte.get("inlineData"):
@@ -848,19 +855,15 @@ def achar_navegador(escolhido: str = "") -> str:
         "msedge", "google-chrome", "chromium"))), "")
 
 
-# as cores e a margem de baixo combinam com a manchete e a legenda do video.py
+# nas laterais, folga para o movimento; embaixo, para o crédito
 CARTAO = """<!doctype html><meta charset="utf-8"><style>
-body{{margin:0;height:100vh;background:#10151F;font-family:Georgia,serif}}
-div{{position:absolute;left:8.6vw;right:8.6vw;top:12.5vh;
-min-height:388px;max-height:54vh;
-box-sizing:border-box;background:#fff;border-top:10px solid #FFD700;
-padding:34px 48px;overflow:hidden}}
-b{{font:bold 28px Arial,sans-serif;color:#10151F}}
-i{{font:normal 22px Arial,sans-serif;color:#666;float:right}}
-h1{{font-size:{corpo}px;line-height:1.15;margin:26px 0 0;color:#111}}
-/* janela baixa: a legenda fica fora dela, o cartão ocupa tudo */
-@media(max-height:600px){{div{{top:7vh;bottom:7vh;min-height:0;
-max-height:none}}}}
+body{{margin:0;background:#10151F;font-family:Georgia,serif}}
+div{{position:absolute;left:70px;right:70px;top:26px;bottom:66px;
+box-sizing:border-box;background:#fff;border-top:7px solid #FFD700;
+padding:20px 26px;overflow:hidden}}
+b{{font:bold 20px Arial,sans-serif;color:#10151F}}
+i{{font:normal 16px Arial,sans-serif;color:#666;float:right}}
+h1{{font-size:{corpo}px;line-height:1.15;margin:18px 0 0;color:#111}}
 </style><div><i>{data}</i><b>{jornal}</b><h1>{titulo}</h1></div>"""
 
 REGRAS_PLANO = """Você é o editor de imagens de um canal brasileiro de \

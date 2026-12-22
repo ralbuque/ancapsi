@@ -9,7 +9,7 @@ mexer em qualquer coisa.
 Automação completa de distribuição de conteúdo do canal ANCAPSU (notícias,
 8–10 vídeos/dia) e canais associados. Um único script (`ancapsi.py`, ex-`loop_live.py`; o
 projeto nasceu como "TV ANCAPSU", live 24/7, e virou o hub de distribuição) roda
-24/7 num **VPS Windows** (8 vCPU/32 GB, caminho `C:\Git\ancapsutv`) e faz:
+24/7 num **VPS Windows** (8 vCPU/32 GB, caminho `C:\Git\ancapsi`) e faz:
 
 1. **Live 24/7 no YouTube**: loop dos últimos 20 vídeos do ANCAPSU + canais
    convidados em posições fixas + shorts promocionais do Palácio Assombrado
@@ -80,7 +80,10 @@ API retoma de onde parou, máx. 3 tentativas/dia, com 30 min de intervalo.
 Trava de arquivo impede loop e comando manual ao mesmo tempo. Se o layout do
 site mudar, `extrair_noticias` devolve vazio e sai um ERRO. Ricardo quer
 prints de cada passo: usar `self.p()`. O exemplo aprovado é longo de propósito
-(ensina a voz); o tamanho vem do limite no pedido.
+(ensina a voz); o tamanho vem do limite no pedido. O vídeo é um Short (até 3
+min; alvo 2min30s), por isso `TETO_PALAVRAS` (440, com a chamada) vale mais que
+o `max_palavras` do config.py: o do servidor tinha 600 escrito. Medido em
+22/12/2026: a voz da Sibila fala ~2,75 palavras por segundo.
 
 ## Narração (`narracao.py`, bloco `NARRACAO`)
 
@@ -94,7 +97,8 @@ vozes. A chamada (apresentação, data, quem sugeriu, like) é texto fixo:
 `montar_chamada()` monta e a IA só marca o lugar com [CHAMADA]; a de cada voz
 troca a do Peter. Ela cita o ancap.si (domínio novo do Ricardo), mas a coleta
 de notícias continua em visaolibertaria.com (`fonte_url`). Grafias para a fala (ANCAPSÍ, "ancap ponto sí")
-ficam em `PRONUNCIA` e só valem no áudio. A narração feminina é OPCIONAL (pedido do Ricardo): padrão `masculina`.
+ficam em `PRONUNCIA` e só valem no áudio. A voz é opcional (pedido do Ricardo): o
+padrão do código é `masculina`, mas o config usa `feminina`, que o vídeo exige.
 A narradora é a Sibila Delfos, do canal ANCAPSI (escolha dele, 22/12/2026).
 Saída em `roteiros/<data>/audio/` (subpasta de propósito: `roteiros_recentes`
 lê todo `<data>/*.json`). O `.txt` manda: se existe, é ele que é falado. O
@@ -111,9 +115,15 @@ programa enche até `fracao`; a opinião mais forte entra sempre). Os trechos de
 vão num áudio só e o vídeo que volta é recortado; o som final é sempre o MP3
 original. Cortes em quadros inteiros, para imagem e som não se afastarem. O
 resto é a manchete com crédito e legendas (.ass; `desfazer_pronuncia` volta a
-grafia normal). O avatar é foto vertical e volta com faixas quase brancas dos
-lados: `faixas()` acha e `_fundo()` troca pelo fundo da manchete, na montagem,
-sem pagar outro pedido. `automatico: False` de propósito: o Ricardo aprova o áudio antes
+grafia normal). Formato VERTICAL, 1080x1920 (escolha do Ricardo, 22/12/2026, para
+o vídeo sair como Short e diferenciar do canal principal): a Sibila ocupa a tela
+toda; nas outras cenas, manchete em cima, imagem na janela `JANELA_L` x
+`JANELA_A` e legenda embaixo. Abaixo de y ~1530 e na borda direita o YouTube
+cobre com título e botões: não pôr nada ali. O pedido ao HeyGen vai com
+`aspect_ratio` 9:16 e `fit` cover; a foto dela é 4:5, e sem isso voltam faixas
+claras em volta. Avatar pago antes, em 16:9, continua valendo: `animar()` aceita
+a chave antiga e a montagem recorta o meio, um pouco menos nítido. Acima de
+`MAXIMO_SHORT` (3 min) só avisa. `automatico: False` de propósito: o Ricardo aprova o áudio antes
 de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
@@ -148,6 +158,8 @@ grátis do Gemini tem cota zero para imagens: HTTP 429 = falta faturamento.
 Jornal fechado para assinantes: `_cartao()` monta a tela com o título público
 (og:title). O Ricardo assina os jornais, mas não usamos o login dele: os termos
 do O Globo (12.2 e 15.2) proíbem acesso automatizado e publicação.
+A página é fotografada em 540 px com escala 2 (layout de celular, letra legível)
+e cortada no alto, o que também tira avisos de cookies do rodapé.
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
@@ -161,7 +173,10 @@ o Ricardo aprova no Studio, e os escopos (upload + leitura) nem permitem editar.
 `VIDEO["automatico"]` (a que gasta). `<base>--youtube.json` guarda título, frase
 da capa, id e a sessão do envio, gravada ANTES dos bytes: cair no meio retoma e
 não duplica. `--imagens.json` → `creditos` entra na descrição (licença CC BY);
-ilegível = não envia. Regras do Google conferidas em 12/2026: desde 02/11/2026
+ilegível = não envia. Thumbnail vertical, 1080x1920, colocada só DEPOIS de o
+YouTube processar: antes disso ela pode não pegar em Short (documentação de
+thumbnails.set). Se demorar mais de 30 min, rodar `envio.py enviar` de novo põe
+só a thumbnail. Regras do Google conferidas em 12/2026: desde 02/11/2026
 projeto não verificado não trava mais o vídeo como privado; 100 envios/dia;
 autorização de projeto "External" em teste vence em 7 dias. Token em
 `youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
@@ -309,6 +324,10 @@ repostaria — migração manual se precisar).
   GUEST_CHANNELS — Ricardo ativa quando quiser.
 
 ## Estilo de trabalho combinado
+
+Merges: desde 22/12/2026 o Ricardo autorizou fazer todos sem perguntar, com o
+trabalho pronto e testado. Depois, avisar que é hora do `git pull` no servidor.
+Manter este arquivo atualizado em cada PR, sem chaves nem dados pessoais.
 
 Respostas e commits em pt-BR. Mudanças pequenas e incrementais, sempre com
 `python -m py_compile` e testes de lógica/render no sandbox antes de

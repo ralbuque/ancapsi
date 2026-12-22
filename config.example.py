@@ -212,8 +212,9 @@ ROTEIROS = {
     "enabled": True,
     "hora": 7,              # hora de Brasília (CLOCK_UTC_OFFSET)
     "quantidade": 3,        # roteiros por dia
-    "max_palavras": 600,    # LIMITE de tamanho, já com a chamada fixa (~65):
-                            # 600 = ~4 min; o normal do canal é ~1.470
+    "max_palavras": 440,    # LIMITE de tamanho, já com a chamada fixa (~65):
+                            # 440 = ~2min40s. É o teto, para caber em um
+                            # Short (3 min); aqui só dá para diminuir
     # "esforco": "medium",  # low / medium / high: mais alto = mais caro
     # "max_buscas": 6,      # buscas na internet por roteiro
     # "max_idade_dias": 2,  # ignora notícias mais antigas

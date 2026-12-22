@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Vídeo dos roteiros do ANCAPSI: avatar do HeyGen + montagem.
 
-Parte do áudio que o narracao.py já gerou. Para cada roteiro:
+Parte do áudio que o narracao.py já gerou. O vídeo é vertical, para Shorts. Para cada roteiro:
   1. escolhe onde a Sibila aparece: gancho, chamada, encerramento e, até
      completar a "fracao" do vídeo, os parágrafos de opinião (o Claude aponta);
   2. junta só esses trechos em um áudio e manda para o HeyGen animar. É a
@@ -66,14 +66,21 @@ PRECOS = {
 MOTORES_TESTE = ["avatar_iii", "avatar_iv"]
 SEGUNDOS_TESTE = 10
 
-L, A, FPS = 1920, 1080, 30
+L, A, FPS = 1080, 1920, 30
+MAXIMO_SHORT = 180              # segundos; acima disso não entra como Short
+# As imagens ficam numa janela, com a manchete em cima e a legenda embaixo.
+# Nada importante abaixo de ~1530 nem na borda direita: o YouTube cobre com
+# título e botões.
+JANELA_L, JANELA_A = imagens.JANELA_L, imagens.JANELA_A
+SOBRA_L, SOBRA_A = imagens.SOBRA_L, imagens.SOBRA_A
+JANELA_Y = 470
+LEGENDA_Y = 1300
+LETRAS_LEGENDA = 44             # ~2 linhas
+FORMATO = "9:16"
 ANTECIPA = 0.1                  # corta um pouco antes de a frase começar
 CARTAO_MINIMO = 3.0             # manchete mais curta que isso vira avatar
 ESPERA_MAXIMA = 60 * 60         # segundos aguardando o HeyGen
 LIMITE_AUDIO = 32 * 1024 * 1024
-# a imagem é um pouco maior que a tela e desliza 1 ponto a cada 2 quadros:
-# passo constante, para o movimento não tremer
-SOBRA_L, SOBRA_A = 2080, 1170
 
 
 class ErroVideo(Exception):
@@ -165,7 +172,9 @@ class Produtor:
         r = self.api("POST", "/v3/videos", chave=chave, json={
             "type": "avatar", "avatar_id": self.cfg["avatar_id"],
             "audio_asset_id": audio["asset_id"], "engine": {"type": motor},
-            "resolution": self.cfg["resolucao"], "aspect_ratio": "16:9",
+            "resolution": self.cfg["resolucao"],
+            # cover: enche a tela, sem faixas em volta da foto
+            "aspect_ratio": FORMATO, "fit": "cover",
             "title": titulo[:100]})
         if r.get("resolution_note"):
             self.p(f"  AVISO do HeyGen: {r['resolution_note']}")
@@ -252,6 +261,9 @@ class Produtor:
         dela = quadros_avatar(est) / FPS
         self.p(f"  ela aparece em {dela:.0f}s de {total / FPS:.0f}s "
                f"({dela * FPS / total:.0%})")
+        if total > MAXIMO_SHORT * FPS:
+            self.p(f"  AVISO: {relogio(total)} passa de 3 minutos; o YouTube "
+                   "vai tratar como vídeo comum, não como Short")
         if not plano["wav"].exists():
             self._cortar_audio(plano)
         gravar(plano)
@@ -336,9 +348,12 @@ class Produtor:
         """Garante o --avatar.mp4, sem pagar duas vezes pelo mesmo pedido."""
         est, mp4 = plano["est"], plano["avatar"]
         motor = self.cfg["motor"]
-        chave = sha(est["chave"], est["trechos"], self.cfg["avatar_id"],
-                    motor, self.cfg["resolucao"])
+        partes = (est["chave"], est["trechos"], self.cfg["avatar_id"],
+                  motor, self.cfg["resolucao"])
+        chave, deitado = sha(*partes, FORMATO), sha(*partes)
         ped = est.get("pedido") or {}
+        if ped.get("chave") == deitado and (mp4.exists() or ped["video_id"]):
+            chave = deitado     # pago antes do vertical: a montagem recorta
         if mp4.exists():
             if mp4.stat().st_size != ped.get("tamanho"):
                 self.p(f"  usando o avatar feito fora da API: {mp4.name}")
@@ -403,18 +418,6 @@ class Produtor:
                         "montando só com a manchete")
             self._renderizar(plano, [{**c, "arquivo": None} for c in cenas])
 
-    def _fundo(self, mp4: Path) -> str:
-        """Avatar vertical volta do HeyGen com faixas claras dos lados. Entram
-        no lugar delas o fundo e o amarelo da tela de manchete."""
-        lados = faixas(mp4)
-        if not lados:
-            return ""
-        x, larg = lados
-        self.p(f"  avatar vertical ({larg} px de {L}): troco o fundo")
-        return (f",crop={larg}:{A}:{x}:0,pad={L}:{A}:{x}:0:color=0x10151F,"
-                f"drawbox=x={x - 8}:y=0:w=8:h=ih:color=0xFFD700:t=fill,"
-                f"drawbox=x={x + larg}:y=0:w=8:h=ih:color=0xFFD700:t=fill")
-
     def _renderizar(self, plano: dict, cenas: list) -> None:
         est, mp4 = plano["est"], plano["avatar"]
         ass = plano["pasta"] / f"{plano['base']}.ass"
@@ -426,8 +429,7 @@ class Produtor:
         arquivos = []
         # tpad: se o HeyGen devolver alguns quadros a menos, repete o último
         fc = (f"[0:v]fps={FPS},scale={L}:{A}:force_original_aspect_ratio="
-              f"increase,crop={L}:{A},setsar=1,format=yuv420p"
-              f"{self._fundo(mp4)},"
+              f"increase,crop={L}:{A},setsar=1,format=yuv420p,"
               f"tpad=stop_mode=clone:stop_duration=2,split={dela}"
               + "".join(f"[i{k}]" for k in range(dela)))
         pos = k = 0
@@ -479,32 +481,30 @@ class Produtor:
         credito = " | ".join(x for x in (site, data) if x)
         for t in cenas:
             if t["arquivo"]:
-                # faixa escura atrás da legenda, e o crédito no alto
-                evento(t["ini"], t["fim"], "Sombra", r"{\pos(0,850)\p1}"
-                       r"m 0 0 l 1920 0 1920 230 0 230{\p0}", 0)
+                for y in (JANELA_Y - 6, JANELA_Y + JANELA_A):
+                    evento(t["ini"], t["fim"], "Faixa", rf"{{\pos(0,{y})\p1}}"
+                           rf"m 0 0 l {L} 0 {L} 6 0 6{{\p0}}", 0)
+                evento(t["ini"], t["fim"], "Titulo", limpo(pauta["titulo"]))
                 if t["credito"]:
                     evento(t["ini"], t["fim"], "Fonte", limpo(t["credito"]))
                 continue
             evento(t["ini"], t["fim"], "Faixa",
-                   r"{\pos(0,0)\p1}m 0 0 l 1920 0 1920 14 0 14{\p0}", 0)
-            evento(t["ini"], t["fim"], "Faixa",
-                   r"{\pos(120,150)\p1}m 0 0 l 12 0 12 330 0 330{\p0}", 0)
+                   rf"{{\pos(80,{JANELA_Y})\p1}}m 0 0 l 12 0 12 {JANELA_A} "
+                   rf"0 {JANELA_A}{{\p0}}", 0)
             evento(t["ini"], t["fim"], "Credito",
-                   r"{\pos(170,150)}NOTÍCIA  " + limpo(credito))
+                   rf"{{\pos(125,{JANELA_Y})}}NOTÍCIA\N" + limpo(credito))
             evento(t["ini"], t["fim"], "Manchete", limpo(pauta["titulo"]))
         if est["chamada"] is not None:
             a = est["chamada"] + FPS // 2
             b = min(a + 7 * FPS, fim)
-            evento(a, b, "Faixa", r"{\fad(250,250)\pos(90,700)\p1}"
+            evento(a, b, "Faixa", r"{\fad(250,250)\pos(80,1120)\p1}"
                    r"m 0 0 l 12 0 12 130 0 130{\p0}", 0)
-            evento(a, b, "Nome", r"{\fad(250,250)\pos(125,695)}"
-                   + limpo(self.cfg["nome"]) + r"\N{\fs38\b0}"
+            evento(a, b, "Nome", r"{\fad(250,250)\pos(115,1115)}"
+                   + limpo(self.cfg["nome"]) + r"\N{\fs42\b0}"
                    + limpo(self.cfg["canal"]))
         cortes = sorted({*est["cortes"], *(c["ini"] for c in cenas)})
         for ini, ate, texto in legendar(plano["palavras"], pron, cortes):
-            cartao = any(not c["arquivo"] and c["ini"] <= ini < c["fim"]
-                         for c in cenas)
-            evento(ini, ate, "Fala" if cartao else "Legenda", limpo(texto))
+            evento(ini, ate, "Legenda", limpo(texto))
         return CABECALHO_ASS.replace("FONTE", self.cfg["fonte"]) \
             + "\n".join(linhas) + "\n"
 
@@ -567,7 +567,7 @@ class Produtor:
                        f"~US$ {valor:.2f}")
                 # repetir o teste no mesmo dia devolve o mesmo vídeo
                 chave = sha(wav.read_bytes().hex(), self.cfg["avatar_id"],
-                            motor, self.cfg["resolucao"])[:40]
+                            motor, self.cfg["resolucao"], FORMATO)[:40]
                 vid = self.pedir(wav, motor, f"Teste {motor}", chave)
                 v = self.esperar(vid)
                 if v["status"] == "failed":
@@ -647,41 +647,6 @@ def rodar(cmd: list, pasta: Path) -> str:
     return r.stdout
 
 
-def faixas(mp4: Path) -> tuple:
-    """(x, largura) da parte útil, se os dois lados forem lisos; senão,
-    None."""
-    l, a = 480, 270
-    r = subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", "1", "-i",
-         str(mp4), "-frames:v", "1", "-vf",
-         f"scale={l}:{a}:force_original_aspect_ratio=increase,crop={l}:{a}",
-         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
-    q = r.stdout
-    if r.returncode or len(q) != l * a * 3:
-        return None
-
-    def lisa(x: int, canto: int) -> bool:
-        cor = q[canto * 3:canto * 3 + 3]
-        return all(abs(q[(y * l + x) * 3 + k] - cor[k]) <= 6
-                   for y in range(0, a, 3) for k in range(3))
-
-    esq = next((x for x in range(l) if not lisa(x, 0)), l)
-    dir_ = next((x for x in range(l) if not lisa(l - 1 - x, l - 1)), l)
-    if min(esq, dir_) < l * 0.08 or esq + dir_ > l * 0.8:
-        return None
-    # a borda tem de ser reta de cima a baixo; senão é parede lisa atrás dela,
-    # em um avatar que já veio na horizontal
-    for x, canto in ((esq + 2, 0), (l - dir_ - 3, l - 1)):
-        muda = sum(max(abs(q[(y * l + x) * 3 + k] - q[canto * 3 + k])
-                       for k in range(3)) > 15 for y in range(a))
-        if muda < a * 0.9:
-            return None
-    # folga de 12 px de cada lado, para não sobrar um fio da faixa
-    ini, fim = (esq + 3) * L // l, (l - dir_ - 3) * L // l
-    ini += ini % 2
-    return ini, (fim - ini) // 2 * 2
-
-
 def ffmpeg(args: list, pasta: Path) -> None:
     rodar(["ffmpeg", "-y", "-nostdin", "-loglevel", "error"] + args, pasta)
 
@@ -705,17 +670,18 @@ def medidas(arq: str) -> tuple:
 
 
 def filtro_imagem(cena: dict, entrada: int, quadros: int, n: int) -> str:
-    """Enche a tela com a imagem e desliza devagar. A página da notícia rola
-    para baixo; as outras andam para um lado, alternando."""
+    """Enche a janela com a imagem e desliza devagar. A página da notícia
+    rola para baixo; as outras andam para um lado, alternando."""
     w, h = cena["medidas"]
     ini = f"[{entrada}:v]format=gbrp,setsar=1,"
     if cena["tipo"] == "página":
-        fc = f"{ini}scale={L}:-2,pad={L}:max(ih\\,{A})"
-        x, y = "0", f"min(floor(n/2)\\,ih-{A})"
+        fc = (f"{ini}scale={JANELA_L}:{JANELA_A}:force_original_aspect_ratio="
+              f"increase,crop={JANELA_L}:ih:(iw-ow)/2:0")
+        x, y = "0", f"min(floor(n/2)\\,ih-{JANELA_A})"
     else:
         cheia = (f"scale={SOBRA_L}:{SOBRA_A}:force_original_aspect_ratio="
                  f"increase,crop={SOBRA_L}:{SOBRA_A}:(iw-ow)/2:(ih-oh)/3")
-        if w / h >= 1.3:
+        if w / h >= 1.2:
             fc = ini + cheia
         else:       # em pé ou quadrada: inteira, sobre ela mesma desfocada
             fc = (f"{ini}split[a{n}][b{n}];[a{n}]{cheia},scale=iw/8:-2,"
@@ -723,15 +689,16 @@ def filtro_imagem(cena: dict, entrada: int, quadros: int, n: int) -> str:
                   f"colorchannelmixer=rr=.5:gg=.5:bb=.5[c{n}];"
                   f"[b{n}]scale=-2:{SOBRA_A}[d{n}];"
                   f"[c{n}][d{n}]overlay=(W-w)/2:0:format=gbrp")
-        folga = SOBRA_L - L
+        folga = SOBRA_L - JANELA_L
         x = f"min(floor(n/2)\\,{folga})"
         if n % 2:
             x = f"{folga}-{x}"
-        y = str((SOBRA_A - A) // 2)
+        y = str((SOBRA_A - JANELA_A) // 2)
     # yuv444 no recorte: com 420 ele só andaria de 2 em 2 pontos
     return (f"{fc},scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,"
             f"loop=loop={quadros}:size=1,settb=1/{FPS},setpts=N,"
-            f"fps={FPS},crop={L}:{A}:{x}:{y}:exact=1,format=yuv420p,setsar=1,"
+            f"fps={FPS},crop={JANELA_L}:{JANELA_A}:{x}:{y}:exact=1,"
+            f"format=yuv420p,pad={L}:{A}:0:{JANELA_Y}:color=0x10151F,setsar=1,"
             f"trim=end_frame={quadros}[s{n}]")
 
 
@@ -778,7 +745,7 @@ def desfazer_pronuncia(palavras: list, pronuncia: dict) -> list:
 
 
 def legendar(palavras: list, pronuncia: dict, cortes: list,
-             maximo: int = 70) -> list:
+             maximo: int = LETRAS_LEGENDA) -> list:
     """[(quadro inicial, quadro final, texto)]: até ~2 linhas por vez, sem
     atravessar um corte entre a Sibila e a manchete."""
     grupos, trecho = [], -1
@@ -813,21 +780,19 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, \
 OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, \
 ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, \
 MarginR, MarginV, Encoding
-Style: Legenda,FONTE,56,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
-0,0,1,4,1,2,260,260,60,1
-Style: Fala,FONTE,68,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
-0,0,1,0,0,2,170,170,170,1
-Style: Manchete,FONTE,64,&H0000D7FF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
-0,0,1,0,0,7,170,170,215,1
-Style: Credito,FONTE,36,&H00C8BEB4,0,&H00000000,&H80000000,0,0,0,0,100,100,\
-0,0,1,0,0,7,170,170,150,1
-Style: Nome,FONTE,64,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
-0,0,1,3,1,7,0,0,0,1
-Style: Fonte,FONTE,30,&H00FFFFFF,0,&H60000000,&H60000000,0,0,0,0,100,100,\
-0,0,3,10,0,9,170,40,36,1
-Style: Sombra,FONTE,20,&H70000000,0,&H00000000,&H00000000,0,0,0,0,100,100,\
+Style: Legenda,FONTE,70,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
+0,0,1,5,1,8,110,110,{LEGENDA_Y},1
+Style: Titulo,FONTE,54,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
+0,0,1,0,0,2,70,70,{A - JANELA_Y + 34},1
+Style: Manchete,FONTE,80,&H0000D7FF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
+0,0,1,0,0,7,125,90,{JANELA_Y + 130},1
+Style: Credito,FONTE,40,&H00C8BEB4,0,&H00000000,&H80000000,0,0,0,0,100,100,\
 0,0,1,0,0,7,0,0,0,1
-Style: Faixa,FONTE,20,&H0000D7FF,0,&H00000000,&H00000000,0,0,0,0,100,100,\
+Style: Nome,FONTE,68,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
+0,0,1,3,1,7,0,0,0,1
+Style: Fonte,FONTE,30,&H00FFFFFF,0,&H60000000,&H80000000,0,0,0,0,100,100,\
+0,0,3,10,0,1,34,200,{A - JANELA_Y - JANELA_A + 28},1
+Style: Faixa,FONTE,20,&H0000D7FF,0,&H00000000,&H80000000,0,0,0,0,100,100,\
 0,0,1,0,0,7,0,0,0,1
 
 [Events]

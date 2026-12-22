@@ -61,7 +61,7 @@ PADROES = {
 PRIVACIDADES = {"unlisted": "não listado", "private": "privado"}
 PEDACO = 8 * 1024 * 1024        # múltiplo de 256 KB, exigência do YouTube
 MAX_TITULO, MAX_DESCRICAO = 100, 5000
-ESPERA_PROCESSAR = 10 * 60      # segundos aguardando o YouTube processar
+ESPERA_PROCESSAR = 30 * 60      # segundos aguardando o YouTube processar
 
 
 class ErroEnvio(Exception):
@@ -365,10 +365,10 @@ class Enviador:
     # ------------------------------- CAPA ------------------------------
 
     def desenhar_capa(self, plano: dict) -> None:
-        """Thumbnail 1280x720: a Sibila à direita, a frase à esquerda."""
+        """Thumbnail 1080x1920: a Sibila na tela toda, a frase embaixo."""
         capa, est = plano["capa"], plano["est"]
         fonte = plano["avatar"] if plano["avatar"].exists() else plano["mp4"]
-        chave = video.sha(est["capa"], fonte.stat().st_size)
+        chave = video.sha(est["capa"], fonte.stat().st_size, "9:16")
         if capa.exists():
             feita = est.get("capa_feita") or {}
             if feita.get("tamanho") != capa.stat().st_size:
@@ -380,18 +380,16 @@ class Enviador:
         ass = plano["pasta"] / f"{plano['base']}--capa.ass"
         ass.write_text(capa_ass(est["capa"], video.configuracao()["fonte"]),
                        encoding="utf-8")
-        # só a faixa central, em pé: é onde ela está, com o vídeo deitado, em
-        # pé ou com barras dos lados
+        # enche a tela, com o avatar deitado ou em pé
         parte = plano["pasta"] / "capa-nova.jpg"
         video.ffmpeg(
             ["-ss", "1.5", "-i", fonte.name, "-filter_complex",
-             "[0:v]crop=w='min(iw,ih*9/16)':h=ih,scale=620:-2,setsar=1,"
-             "crop=620:720:0:'min(50,ih-720)',"
-             # a borda esquerda se desfaz no fundo escuro
-             "trim=end_frame=1,setpts=PTS-STARTPTS,format=rgba,"
-             "geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':"
-             "a='255*min(1,X/140)'[ela];color=c=0x10151F:s=1280x720[f];"
-             f"[f][ela]overlay=660:0,ass={ass.name}[v]",
+             "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+             "crop=1080:1920,setsar=1,trim=end_frame=1,format=gbrp,"
+             # escurece de cima para baixo, atrás da frase
+             "split[a][b];[b]colorchannelmixer=rr=.12:gg=.14:bb=.18[c];"
+             "[a][c]blend=all_expr='A+(B-A)*clip((Y-900)/500,0,0.85)',"
+             f"ass={ass.name}[v]",
              "-map", "[v]", "-frames:v", "1", "-q:v", "2", "-update", "1",
              parte.name], plano["pasta"])
         parte.replace(capa)
@@ -537,20 +535,25 @@ class Enviador:
         gravar(plano)
         self.p("  thumbnail colocada no vídeo")
 
-    def acompanhar(self, plano: dict) -> None:
-        """Espera o YouTube processar e confere como o vídeo ficou."""
+    def acompanhar(self, plano: dict) -> bool:
+        """Espera o YouTube processar e confere como o vídeo ficou. False se
+        ele ainda não terminou."""
         est, inicio = plano["est"], time.time()
         while True:
             itens = self.api("GET", f"{API}/videos", params={
-                "part": "status", "id": est["video_id"]}
+                "part": "status,processingDetails",
+                "id": est["video_id"]}
                 ).json().get("items") or []
             st = itens[0]["status"] if itens else {}
             situacao = st.get("uploadStatus")
+            andamento = (itens[0].get("processingDetails") or {}).get(
+                "processingStatus") if itens else None
             if situacao in ("failed", "rejected", "deleted"):
                 porque = st.get("rejectionReason") or st.get("failureReason")
                 raise ErroEnvio(f"o YouTube não aceitou o vídeo "
                                 f"{est['video_id']}: {situacao}, {porque}")
-            if situacao == "processed":
+            pronto = situacao == "processed" and andamento != "processing"
+            if pronto:
                 break
             if time.time() - inicio > ESPERA_PROCESSAR:
                 self.p("  o YouTube ainda está processando; o link já vale")
@@ -560,6 +563,7 @@ class Enviador:
         if ficou:
             self.p("  situação no YouTube: "
                    f"{PRIVACIDADES.get(ficou, 'PÚBLICO')}")
+        return pronto
 
     def avisar(self, plano: dict) -> None:
         est, rot = plano["est"], plano["rot"]
@@ -570,6 +574,8 @@ class Enviador:
                   "Deixar público: https://studio.youtube.com/video/"
                   f"{est['video_id']}/edit", "",
                   "Conferir antes de publicar:"]
+        if video.segundos(plano["mp4"]) > video.MAXIMO_SHORT:
+            linhas.append("- O vídeo passa de 3 minutos: não entra como Short.")
         linhas += [f"- {c}" for c in rot.get("conferir") or
                    ["Nada a destacar."]]
         canais = self.g._notify(f"Vídeo para aprovar: {est['titulo'][:80]}",
@@ -615,8 +621,12 @@ class Enviador:
                        "--de-novo para enviar outra vez)")
             else:
                 self.enviar(plano)
-            self.por_capa(plano)
-            self.acompanhar(plano)
+            # em Short, a thumbnail só pega depois do processamento
+            if self.acompanhar(plano):
+                self.por_capa(plano)
+            else:
+                self.p("  AVISO: falta a thumbnail; rode de novo mais tarde "
+                       "para colocar. O vídeo não é reenviado")
             self.avisar(plano)
             return True
         except Exception as e:      # noqa: BLE001 — não pode afetar o resto
@@ -696,16 +706,16 @@ def capa_ass(frase: str, fonte: str) -> str:
             else:
                 tenta.append(p)
         # limites: a linha mais larga e a altura do bloco
-        cabe = int(min(190, 640 / (0.66 * max(map(len, tenta))),
-                       620 / len(tenta)))
+        cabe = int(min(200, 940 / (0.66 * max(map(len, tenta))),
+                       560 / len(tenta)))
         if cabe > corpo:
             corpo, linhas = cabe, tenta
     # a última linha em amarelo
     linhas[-1] = r"{\c&H00D7FF&}" + linhas[-1]
     return f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 1280
-PlayResY: 720
+PlayResX: 1080
+PlayResY: 1920
 WrapStyle: 2
 
 [V4+ Styles]
@@ -714,7 +724,7 @@ OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, \
 ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, \
 MarginR, MarginV, Encoding
 Style: Frase,{fonte},{corpo},&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,\
-100,0,0,1,7,3,4,45,0,0,1
+100,0,0,1,7,3,2,60,60,330,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
