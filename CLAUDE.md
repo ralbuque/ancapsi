@@ -126,6 +126,15 @@ repetem). `playlist.txt`(+_new): troca só com FFmpeg parado (lock Windows).
 - **Título do artigo** = literal do vídeo, só caixa normalizada pela IA
   (validação: mesmas palavras ou usa o original).
 
+## Alertas (`ALERTS` no config)
+
+`log()` de linha "ERRO…"/"ALERTA…" → `notify()` por e-mail (SMTP, senha de
+app do Gmail) e/ou Telegram, com dedupe por tipo de erro (`_alert_key`,
+cooldown 6 h). `health_check()` no watcher: `titles.json["last_ok"]`
+{video, article}; vídeo processado há >36 h depois do último artigo →
+"ALERTA: Substack sem artigo" (típico de `substack.sid` expirado — o cookie
+dura alguns meses). `python loop_live.py alerta` manda um teste.
+
 ## Modo sem live (`LIVE_ENABLED = False`)
 
 Desliga só a transmissão: `streamer`/`ticker` não sobem, `STREAM_KEY` pode

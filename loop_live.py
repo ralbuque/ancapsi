@@ -151,6 +151,7 @@ def _guest_cfgs() -> list:
 ANTHROPIC_API_KEY = _get("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = _get("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001")
 SUBSTACK = _get("SUBSTACK", {})
+ALERTS = _get("ALERTS", {}) or {}   # avisos de erro por e-mail/Telegram
 
 
 def _sub_cfg_ok(cfg: dict) -> bool:
@@ -350,6 +351,96 @@ def log(msg: str) -> None:
             f.write(line + "\n")
     except OSError:
         pass
+    if msg.startswith("ERRO") or msg.startswith("ALERTA"):
+        _alert_from_log(msg)
+
+
+# ------------------------------ ALERTAS --------------------------------
+# Qualquer linha de log "ERRO ..." / "ALERTA ..." vira um aviso por e-mail
+# e/ou Telegram (config ALERTS). Mesmo tipo de erro só avisa de novo após
+# ALERTS["cooldown_min"] (padrão 6 h), para não inundar a caixa.
+
+_alert_last = {}
+_alert_lock2 = threading.Lock()
+
+
+def _alert_key(msg: str) -> str:
+    # agrupa variações do mesmo erro (ids, números, textos entre parênteses)
+    k = re.sub(r"\([^)]*\)", "", msg)
+    k = re.sub(r"[A-Za-z0-9_-]{11}", "", k)     # ids do YouTube
+    k = re.sub(r"\d+", "", k)
+    return k[:40].strip().lower()
+
+
+def _alert_from_log(msg: str) -> None:
+    if not (ALERTS.get("email_to") or ALERTS.get("telegram_chat_id")):
+        return
+    key = _alert_key(msg)
+    cooldown = float(ALERTS.get("cooldown_min", 360)) * 60
+    now = time.time()
+    with _alert_lock2:
+        if now - _alert_last.get(key, 0) < cooldown:
+            return
+        _alert_last[key] = now
+    threading.Thread(target=notify, args=("TV ANCAPSU: " + msg[:70], msg),
+                     daemon=True, name="alert").start()
+
+
+def notify(subject: str, body: str) -> None:
+    """Envia o aviso (e-mail via SMTP e/ou Telegram). Nunca levanta exceção."""
+    body = f"{body}\n\n{datetime.now():%d/%m/%Y %H:%M} — {CHANNEL_URL}"
+    to = ALERTS.get("email_to")
+    if to and ALERTS.get("smtp_user") and ALERTS.get("smtp_password"):
+        try:
+            import smtplib
+            from email.message import EmailMessage
+            m = EmailMessage()
+            m["Subject"] = subject
+            m["From"] = ALERTS.get("smtp_from") or ALERTS["smtp_user"]
+            m["To"] = to
+            m.set_content(body)
+            with smtplib.SMTP(ALERTS.get("smtp_host", "smtp.gmail.com"),
+                              int(ALERTS.get("smtp_port", 587)),
+                              timeout=30) as srv:
+                srv.starttls()
+                srv.login(ALERTS["smtp_user"], ALERTS["smtp_password"])
+                srv.send_message(m)
+        except Exception as e:      # noqa: BLE001 — sem log() (recursão)
+            print(f"[alerta] e-mail falhou: {e}", flush=True)
+    tok, chat = ALERTS.get("telegram_bot_token"), ALERTS.get("telegram_chat_id")
+    if tok and chat:
+        try:
+            import requests
+            requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
+                          json={"chat_id": chat,
+                                "text": f"{subject}\n\n{body}"[:4000]},
+                          timeout=30)
+        except Exception as e:      # noqa: BLE001
+            print(f"[alerta] telegram falhou: {e}", flush=True)
+
+
+def _touch_state(key: str) -> None:
+    """Grava o instante do último sucesso de uma etapa (p/ o vigia)."""
+    with _state_lock:
+        data = _load_titles()
+        data.setdefault("last_ok", {})[key] = time.time()
+        _save_titles(data)
+
+
+def health_check() -> None:
+    """Vigia de silêncio: vídeos saindo mas Substack sem artigo há >36 h
+    (cookie expirado passa despercebido se ninguém lê o log)."""
+    try:
+        if not _substack_ok():
+            return
+        last = _load_titles().get("last_ok", {})
+        v, a = last.get("video", 0), last.get("article", 0)
+        if v and v - a > 36 * 3600:
+            log("ALERTA: Substack sem artigo publicado há mais de 36 h "
+                "enquanto vídeos continuam sendo processados — confira o "
+                "cookie substack.sid (ver 'ERRO no Substack' no log.txt).")
+    except Exception as e:      # noqa: BLE001
+        print(f"[alerta] health_check: {e}", flush=True)
 
 
 # Prioridades (Windows): a transmissão roda ACIMA do normal e todo o
@@ -942,6 +1033,7 @@ def publish_video_article(video_id: str, title: str, transcript: str,
                                image_url=f"https://i.ytimg.com/vi/{video_id}/"
                                          "maxresdefault.jpg")
         if posted:
+            _touch_state("article")
             log(f"Substack: artigo publicado "
                 f"({'com e-mail' if send else 'web-only'}): {titulo[:60]}")
             if not register_digest:
@@ -1922,6 +2014,7 @@ def worker() -> None:
                         safe_unlink(TMP_DIR / f"{vid}.refs.txt")
                     else:
                         mark_posted(vid)
+                        _touch_state("video")
                         transcript = srt_to_text(TMP_DIR / f"{vid}.srt")
                         post_to_x(vid, title or "")
                         post_to_socials(vid, title or "")
@@ -2232,6 +2325,7 @@ def watcher() -> None:
                 detect_guests()
                 detect_classic()   # convidados e classic também vão p/ X/Substack
                 detect_digest()
+                health_check()
                 if LIVE_ENABLED:
                     detect_shorts()    # shorts do promo só existem p/ a live
                     sync_playlist(ids)  # cobre remoções e recupera atualizações perdidas
@@ -2862,7 +2956,8 @@ def main() -> None:
         f"convidados={len(GUEST_CHANNELS)} | "
         f"classic={'ON' if CLASSIC.get('url') else 'off'} | "
         f"promo={'ON' if PROMO_ENABLED else 'off'} | "
-        f"replica-shorts={'ON' if short_repost_ok() else 'off'}")
+        f"replica-shorts={'ON' if short_repost_ok() else 'off'} | "
+        f"alertas={'ON' if ALERTS.get('email_to') or ALERTS.get('telegram_chat_id') else 'off'}")
     if LOWER_THIRD and LIVE_ENABLED:
         # os arquivos precisam existir E ter ao menos 1 byte antes do primeiro
         # ffmpeg com drawtext (arquivo de 0 bytes falha no CreateFileMapping)
@@ -2890,6 +2985,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "alerta":
+        # teste: python loop_live.py alerta  → manda um aviso de teste
+        notify("TV ANCAPSU: teste de alerta", "Se você recebeu isto, os "
+               "avisos de erro estão funcionando.")
+        print("enviado (veja e-mail/Telegram)")
+        sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "repost":
         # teste manual da replicação: python loop_live.py repost <id_do_short>
         n = repost_short(sys.argv[2])

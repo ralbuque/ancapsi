@@ -196,6 +196,23 @@ SUBSTACK = {
 ARTICLE_MAX_TOKENS = 16000   # saída (≈ 9.000 palavras)
 ARTICLE_MAX_CHARS = 150000   # transcrição enviada (≈ 25.000 palavras)
 
+# --- Avisos de erro (e-mail e/ou Telegram) ---
+# Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
+# cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto
+# vídeos continuam saindo (cookie expirado). Teste: python loop_live.py alerta
+ALERTS = {
+    # E-mail via SMTP. Gmail: ative a verificação em 2 etapas e crie uma
+    # "senha de app" (myaccount.google.com/apppasswords) — não é a senha normal.
+    "email_to": "",
+    "smtp_host": "smtp.gmail.com", "smtp_port": 587,
+    "smtp_user": "", "smtp_password": "",
+    # Telegram (chega no celular na hora, grátis): crie um bot no @BotFather,
+    # mande "oi" para ele e pegue seu chat_id em
+    # https://api.telegram.org/bot<TOKEN>/getUpdates
+    "telegram_bot_token": "", "telegram_chat_id": "",
+    "cooldown_min": 360,
+}
+
 # --- Publicação automática no X (ex-Twitter) ---
 # Credenciais em developer.x.com (app com permissão Read and Write, OAuth 1.0a)
 X_ENABLED = False
