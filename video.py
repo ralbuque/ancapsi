@@ -403,6 +403,18 @@ class Produtor:
                         "montando só com a manchete")
             self._renderizar(plano, [{**c, "arquivo": None} for c in cenas])
 
+    def _fundo(self, mp4: Path) -> str:
+        """Avatar vertical volta do HeyGen com faixas claras dos lados. Entram
+        no lugar delas o fundo e o amarelo da tela de manchete."""
+        lados = faixas(mp4)
+        if not lados:
+            return ""
+        x, larg = lados
+        self.p(f"  avatar vertical ({larg} px de {L}): troco o fundo")
+        return (f",crop={larg}:{A}:{x}:0,pad={L}:{A}:{x}:0:color=0x10151F,"
+                f"drawbox=x={x - 8}:y=0:w=8:h=ih:color=0xFFD700:t=fill,"
+                f"drawbox=x={x + larg}:y=0:w=8:h=ih:color=0xFFD700:t=fill")
+
     def _renderizar(self, plano: dict, cenas: list) -> None:
         est, mp4 = plano["est"], plano["avatar"]
         ass = plano["pasta"] / f"{plano['base']}.ass"
@@ -414,7 +426,8 @@ class Produtor:
         arquivos = []
         # tpad: se o HeyGen devolver alguns quadros a menos, repete o último
         fc = (f"[0:v]fps={FPS},scale={L}:{A}:force_original_aspect_ratio="
-              f"increase,crop={L}:{A},setsar=1,format=yuv420p,"
+              f"increase,crop={L}:{A},setsar=1,format=yuv420p"
+              f"{self._fundo(mp4)},"
               f"tpad=stop_mode=clone:stop_duration=2,split={dela}"
               + "".join(f"[i{k}]" for k in range(dela)))
         pos = k = 0
@@ -632,6 +645,41 @@ def rodar(cmd: list, pasta: Path) -> str:
     if r.returncode:
         raise ErroVideo(f"{cmd[0]} falhou: {r.stderr.strip()[-1200:]}")
     return r.stdout
+
+
+def faixas(mp4: Path) -> tuple:
+    """(x, largura) da parte útil, se os dois lados forem lisos; senão,
+    None."""
+    l, a = 480, 270
+    r = subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", "1", "-i",
+         str(mp4), "-frames:v", "1", "-vf",
+         f"scale={l}:{a}:force_original_aspect_ratio=increase,crop={l}:{a}",
+         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    q = r.stdout
+    if r.returncode or len(q) != l * a * 3:
+        return None
+
+    def lisa(x: int, canto: int) -> bool:
+        cor = q[canto * 3:canto * 3 + 3]
+        return all(abs(q[(y * l + x) * 3 + k] - cor[k]) <= 6
+                   for y in range(0, a, 3) for k in range(3))
+
+    esq = next((x for x in range(l) if not lisa(x, 0)), l)
+    dir_ = next((x for x in range(l) if not lisa(l - 1 - x, l - 1)), l)
+    if min(esq, dir_) < l * 0.08 or esq + dir_ > l * 0.8:
+        return None
+    # a borda tem de ser reta de cima a baixo; senão é parede lisa atrás dela,
+    # em um avatar que já veio na horizontal
+    for x, canto in ((esq + 2, 0), (l - dir_ - 3, l - 1)):
+        muda = sum(max(abs(q[(y * l + x) * 3 + k] - q[canto * 3 + k])
+                       for k in range(3)) > 15 for y in range(a))
+        if muda < a * 0.9:
+            return None
+    # folga de 12 px de cada lado, para não sobrar um fio da faixa
+    ini, fim = (esq + 3) * L // l, (l - dir_ - 3) * L // l
+    ini += ini % 2
+    return ini, (fim - ini) // 2 * 2
 
 
 def ffmpeg(args: list, pasta: Path) -> None:
