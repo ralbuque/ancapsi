@@ -38,7 +38,7 @@ PADROES = {
     "enabled": True,
     "hora": 7,                  # hora local (CLOCK_UTC_OFFSET, Brasília)
     "quantidade": 3,            # roteiros por dia
-    "max_palavras": 600,        # limite do texto falado, com a chamada
+    "max_palavras": 440,        # limite do texto falado, com a chamada
     "modelo": "claude-opus-5-6",
     "esforco": "medium",        # low / medium / high: mais alto = mais caro
     "fonte_url": "https://visaolibertaria.com/site/noticias",
@@ -59,7 +59,10 @@ PADROES = {
 MAX_TENTATIVAS = 3              # por dia, quando a API ou o site falham
 ESPERA_TENTATIVA = 30 * 60      # segundos entre tentativas
 RESERVAS = 2                    # pautas extras, se alguma não passar na checagem
-PALAVRAS_POR_MINUTO = 150       # só para estimar a duração
+PALAVRAS_POR_MINUTO = 165       # medido na voz da Sibila, em 22/12/2026
+# o vídeo é um Short, de até 3 minutos: 440 palavras dão uns 2min40s. Vale
+# mais que o config.py, que pode ter o limite antigo, de 600
+TETO_PALAVRAS = 440
 # vídeo e canal de Telegram não dão texto para checar
 SITES_IGNORADOS = ("youtube.com", "youtu.be", "t.me")
 
@@ -86,6 +89,8 @@ class Gerador:
     def __init__(self, cfg: dict, api_key: str, log, notify,
                  utc_offset: float = -3):
         self.cfg = {**PADROES, **(cfg or {})}
+        self.cfg["max_palavras"] = min(int(self.cfg["max_palavras"]),
+                                       TETO_PALAVRAS)
         self.api_key = api_key
         self._log = log
         self._notify = notify
@@ -769,8 +774,10 @@ e, quando houver, transcrições de vídeos reais. Use tudo isso para aprender a
 voz e o jeito de argumentar. Não copie frases, piadas nem fatos dos exemplos. \
 As transcrições são automáticas: ignore nomes próprios com grafia errada.
 
-Os exemplos são mais longos que o pedido. No formato curto, faça: gancho sem \
-saudação já com a tese; a marcação [CHAMADA]; um ou dois argumentos bem desenvolvidos, em \
+O vídeo é vertical, visto no celular, e tem de caber em 3 minutos. Os exemplos \
+são bem mais longos que o pedido. Faça: gancho de uma ou duas frases, sem \
+saudação, já com o fato e a tese, porque quem assiste decide ali se fica; a \
+marcação [CHAMADA]; um argumento bem desenvolvido, ou dois se couberem, em \
 vez de muitos rasos; previsão e fecho seco. Mantenha o ritmo de conversa.
 
 Regras:
