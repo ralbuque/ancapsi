@@ -296,7 +296,8 @@ class Enviador:
             try:
                 r = self.g.chamar_json(
                     "título e frase da thumbnail", REGRAS_CAPA,
-                    json.dumps({"titulo": titulo, "roteiro": rot["roteiro"]},
+                    json.dumps({"titulo": titulo,
+                                "roteiro": self.falado(plano)},
                                ensure_ascii=False), SCHEMA_CAPA)
             except Exception as e:      # noqa: BLE001 — há plano B
                 self.p(f"  AVISO: sem ajuda da IA ({type(e).__name__}); "
@@ -316,12 +317,16 @@ class Enviador:
         self.p(f"  título: {est['titulo']}")
         self.p(f"  frase da capa: {est['capa']}")
 
+    def falado(self, plano: dict) -> str:
+        """O que ela fala: já no feminino e, se foi preciso, encurtado."""
+        try:
+            return plano["falado"].read_text(encoding="utf-8")
+        except OSError:
+            return plano["rot"]["roteiro"]
+
     def descricao(self, plano: dict) -> str:
         rot = plano["rot"]
-        try:                    # o que ela fala, já no feminino
-            texto = plano["falado"].read_text(encoding="utf-8")
-        except OSError:
-            texto = rot["roteiro"]
+        texto = self.falado(plano)
         texto = re.sub(r"\[NA TELA[^\]]*\]", "", texto)
         gancho = next((x.strip() for x in texto.split("\n\n") if x.strip()),
                       "")
@@ -574,8 +579,6 @@ class Enviador:
                   "Deixar público: https://studio.youtube.com/video/"
                   f"{est['video_id']}/edit", "",
                   "Conferir antes de publicar:"]
-        if video.segundos(plano["mp4"]) > video.MAXIMO_SHORT:
-            linhas.append("- O vídeo passa de 3 minutos: não entra como Short.")
         linhas += [f"- {c}" for c in rot.get("conferir") or
                    ["Nada a destacar."]]
         canais = self.g._notify(f"Vídeo para aprovar: {est['titulo'][:80]}",
@@ -606,6 +609,15 @@ class Enviador:
                         est.pop(k, None)
                     gravar(plano)
             enviado = est.get("video_id")
+            seg = video.segundos(plano["mp4"])
+            # 1 s de tolerância: o vídeo arredonda para cima a duração do áudio
+            if (acao == "enviar" and not enviado
+                    and seg > roteiros.MAXIMO_SEGUNDOS + 1):
+                raise ErroEnvio(
+                    f"o vídeo tem {seg:.0f}s, e o limite é "
+                    f"{roteiros.MAXIMO_SEGUNDOS}s, para entrar como Short. "
+                    "Não foi enviado. Encurte com narracao.py narrar e faça o "
+                    "vídeo de novo")
             self.textos(plano)
             if not enviado:
                 est["descricao"] = self.descricao(plano)
