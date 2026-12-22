@@ -102,6 +102,55 @@ lê todo `<data>/*.json`). O `.txt` manda: se existe, é ele que é falado. O
 etapas. As vozes "Default" do ElevenLabs acabam em 31/12/2026: usar vozes da
 biblioteca (exigem plano pago na API) ou clone.
 
+## Vídeo (`video.py`, bloco `VIDEO`)
+
+Terceira etapa do canal de teste: áudio da narração → avatar no HeyGen (API v3)
+→ montagem. O avatar é a parte cara, então a Sibila só aparece no gancho, na
+chamada, no encerramento e nos parágrafos de opinião (o Claude ordena, o
+programa enche até `fracao`; a opinião mais forte entra sempre). Os trechos dela
+vão num áudio só e o vídeo que volta é recortado; o som final é sempre o MP3
+original. Cortes em quadros inteiros, para imagem e som não se afastarem. O
+resto é a manchete com crédito e legendas (.ass; `desfazer_pronuncia` volta a
+grafia normal). `automatico: False` de propósito: o Ricardo aprova o áudio antes
+de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
+o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
+a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
+site → `montar`.
+
+## Imagens (`imagens.py`, bloco `IMAGENS`)
+
+Chamado por `Produtor.montar()`: divide os trechos sem a Sibila em cenas de ~7 s
+(fim de frase), o Claude planeja as buscas (usa as marcações [NA TELA]), depois
+OLHA as miniaturas e escolhe ou recusa. Fontes: página da notícia fotografada
+pelo Edge/Chrome do servidor em modo headless, Wikimedia Commons, Pexels e
+ilustração do Gemini. Regras que não devem afrouxar: do Commons só PD/CC0/CC BY
+(BY-SA pode obrigar o vídeo a ter a mesma licença); IA só faz desenho, com
+rótulo na tela, e `nome_proprio()` recusa pedido que cite alguém, porque pessoa
+real em cena inventada não cabe em canal de notícias; foto de pessoa é
+conferida pela legenda, não pelo rosto. Cena sem imagem fica com a manchete, e
+montagem que falhar com as imagens é refeita sem elas. O `--imagens.json` tem
+`creditos`, que o envio ao YouTube põe na descrição (CC BY exige). Arquivo com
+tamanho diferente do gravado = trocado à mão, perde o crédito antigo. A API de
+imagem do ElevenLabs exige o plano Pro; ele tem o Creator, por isso o Gemini.
+O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
+
+## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
+
+Última etapa do canal de teste, que é o **@ancap_si** (não confundir com o
+principal, @ancap_su). `conferir_canal()` compara o @ da autorização com
+`YOUTUBE["canal"]` antes de todo envio e recusa qualquer outro. Sempre não
+listado, com `containsSyntheticMedia`; `public` é recusado de propósito, porque
+o Ricardo aprova no Studio, e os escopos (upload + leitura) nem permitem editar.
+`video.produzir_novo` chama `enviar_novo()`: a chave geral da cadeia diária é
+`VIDEO["automatico"]` (a que gasta). `<base>--youtube.json` guarda título, frase
+da capa, id e a sessão do envio, gravada ANTES dos bytes: cair no meio retoma e
+não duplica. `--imagens.json` → `creditos` entra na descrição (licença CC BY);
+ilegível = não envia. Regras do Google conferidas em 12/2026: desde 02/11/2026
+projeto não verificado não trava mais o vídeo como privado; 100 envios/dia;
+autorização de projeto "External" em teste vence em 7 dias. Token em
+`youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
+ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para

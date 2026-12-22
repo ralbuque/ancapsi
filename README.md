@@ -75,6 +75,43 @@ Depois de cada roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/au
 - Narrar os roteiros do último dia: `python narracao.py narrar`, com `--voz feminina` para escolher a voz ou `--so-texto` para só ver o texto adaptado.
 - Corrigir uma fala: edite o `.txt` em `audio/` e narre de novo. O que não mudou não é cobrado outra vez.
 
+## Vídeo com o avatar do HeyGen
+
+O `video.py` parte do áudio da narração e entrega o vídeo em `roteiros/AAAA-MM-DD/video/`. A Sibila aparece no gancho, na chamada, nas opiniões e no encerramento; no resto entram a manchete e as legendas. Só os trechos dela são cobrados pelo HeyGen (`fracao`, no bloco `VIDEO` do `config.py`).
+
+A API do HeyGen tem saldo próprio, separado do plano do site. Chave e saldo: app.heygen.com/developers/api. Permissões da chave: assets, videos, avatars e account.
+
+- Conferir chave, saldo e avatar, sem gastar: `python video.py conferir`.
+- Comparar o modelo simples e o realista: `python video.py teste` (10 s em cada um).
+- Fazer o vídeo do roteiro 1 do dia: `python video.py gerar 1`. Se cair no meio, rode de novo: o que já foi pedido não é cobrado outra vez.
+- Usar os créditos do plano do site: `python video.py preparar 1`, suba o `.wav` no HeyGen, salve o vídeo com o nome que o programa mostrar e rode `python video.py montar 1`.
+
+### Imagens nos trechos sem a Sibila
+
+A montagem chama o `imagens.py`, que troca a manchete por uma imagem a cada 7 segundos, mais ou menos: a página da notícia, fotos de arquivo do Wikimedia Commons (só domínio público, CC0 e CC BY), fotos do Pexels e ilustrações por IA. O Claude escolhe olhando as candidatas; se nenhuma serve, fica a manchete. O crédito aparece na tela, e a lista para a descrição do vídeo fica em `video/<roteiro>--<voz>--imagens.json`.
+
+- Funciona sem chave nova. O Pexels (grátis) e as ilustrações do Gemini (pagas) entram ao preencher o bloco `IMAGENS` do `config.py`.
+- Ver só as imagens, sem montar: `python video.py imagens 1`. Escolher outras: `python video.py imagens 1 --refazer`.
+- Trocar uma: ponha outra com o mesmo número na pasta `--imagens` e rode `python video.py montar 1`. Apagar o arquivo volta à manchete. Não gasta HeyGen.
+
+## Envio ao YouTube (canal de teste)
+
+O `envio.py` envia o vídeo pronto ao [@ancap_si](https://youtube.com/@ancap_si) como **não listado**, com título, descrição (fontes, créditos das imagens e aviso de IA) e thumbnail. Ele se recusa a enviar para qualquer outro canal e nunca deixa um vídeo público: isso você faz no YouTube Studio.
+
+Preparar, uma vez só, com a conta Google dona do canal:
+
+1. Crie um projeto no [modo pessoal do Google](https://console.cloud.google.com/auth/overview/personal), com cliente do tipo **Desktop**. Copie o Client ID e o Client secret para o bloco `YOUTUBE` do `config.py` (modelo no `config.example.py`).
+2. No mesmo projeto, ative a [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+3. Rode `python envio.py autorizar` e escolha o canal ANCAPSI. Dá para abrir o endereço em outro computador e colar o resultado.
+
+Se o Google recusar o canal no passo 3, ele deve ser uma "conta de marca", que o modo pessoal pode não aceitar. Nesse caso, crie outro projeto com público **External**, adicione seu e-mail como usuário de teste e use **Publish app**. Sem publicar, a autorização vence a cada 7 dias.
+
+Uso:
+
+- Ver título, descrição e thumbnail sem enviar: `python envio.py preparar 1`. Para mudar, edite o `--youtube.json` ou troque o `--capa.jpg`, na pasta `video/`.
+- Enviar: `python envio.py enviar 1`. Se cair no meio, rode de novo: continua de onde parou, sem duplicar.
+- Fazer tudo sozinho todo dia, do roteiro ao envio: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo.
+
 ## Publicação automática no X (opcional)
 
 Com `X_ENABLED = True` no `config.py`, cada vídeo novo processado (já cortado e legendado) é postado no X com o título do vídeo. Requer `python -m pip install tweepy`.

@@ -249,6 +249,53 @@ NARRACAO = {
     "pronuncia": {},
 }
 
+# --- Vídeo com o avatar do HeyGen (video.py) ---
+# Usa o áudio da narração. A API tem saldo próprio, separado do plano do site.
+# Chave e saldo: app.heygen.com/developers/api
+# Conferir sem gastar:  python video.py conferir
+# Comparar modelos:     python video.py teste       (10 s em cada um)
+# Fazer o vídeo:        python video.py gerar 1     (1 = roteiro 1 do dia)
+VIDEO = {
+    "api_key": "",
+    "avatar_id": "3c71241e9c1f4b3a9d1470a53e744c1a",
+    "nome": "Sibila Delfos",    # letreiro que aparece na chamada
+    "voz": "feminina",          # qual narração usar
+    # US$ por minuto de avatar: avatar_iii 0,99 | avatar_iv 4,83 (foto 2,31) |
+    # heygen-avatar-6-turbo 3 | heygen-avatar-6 6 | avatar_v 7,20
+    "motor": "avatar_iii",
+    "fracao": 0.35,             # parte do vídeo com ela na tela; 1 = tudo
+    "automatico": False,        # True: gera E PAGA sozinho após a narração
+}
+
+# --- Imagens nos trechos sem a Sibila (imagens.py) ---
+# Sem chave nenhuma já usa a página da notícia e fotos do Wikimedia Commons.
+# Só as imagens:  python video.py imagens 1     (--refazer escolhe outras)
+IMAGENS = {
+    "enabled": True,
+    "pexels_key": "",           # banco de fotos, grátis: pexels.com/api
+    "gemini_key": "",           # ilustrações, paga: aistudio.google.com/apikey
+    "max_ia": 4,                # ilustrações por vídeo, US$ 0,034 cada
+    "segundos": 7,              # duração média de cada imagem
+    "navegador": "",            # vazio = acha o Edge ou o Chrome sozinho
+    "contato": "",              # opcional: site ou e-mail enviado ao Wikimedia
+}
+
+# --- Envio ao canal de teste no YouTube (envio.py) ---
+# Os vídeos entram como NÃO LISTADOS; deixar público é com você, no Studio.
+# Como criar client_id e client_secret: README.md, "Envio ao YouTube".
+# Ligar ao canal (uma vez):  python envio.py autorizar
+# Enviar:                    python envio.py enviar 1   (1 = roteiro 1 do dia)
+# Com VIDEO["automatico"] = True, roteiro, narração, vídeo e envio rodam em
+# sequência todo dia, sem você mandar.
+YOUTUBE = {
+    "client_id": "",
+    "client_secret": "",
+    "canal": "@ancap_si",       # com outro canal autorizado, nada é enviado
+    "automatico": True,         # False: vídeo automático, mas envio manual
+    # "privacidade": "unlisted",  # ou "private"
+    # "tags": ["notícias", "libertarianismo"],
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto

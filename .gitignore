@@ -34,4 +34,6 @@ roteiros/
 *.mp4
 __pycache__/
 cookies.txt
+youtube_token.json
+youtube_token.part
 restarts.txt
