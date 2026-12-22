@@ -190,6 +190,12 @@ SUBSTACK = {
     # "digest_date_size": 72, # tamanho da fonte da data
 }
 
+# --- Tamanho do artigo gerado pela IA (Substack) ---
+# Antes: 3.500 tokens de saída (~2.000 palavras) e 24.000 chars de transcrição
+# — artigos de vídeos longos saíam truncados. Haiku 4.5 aceita bem mais.
+ARTICLE_MAX_TOKENS = 16000   # saída (≈ 9.000 palavras)
+ARTICLE_MAX_CHARS = 150000   # transcrição enviada (≈ 25.000 palavras)
+
 # --- Publicação automática no X (ex-Twitter) ---
 # Credenciais em developer.x.com (app com permissão Read and Write, OAuth 1.0a)
 X_ENABLED = False

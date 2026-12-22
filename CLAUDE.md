@@ -120,6 +120,9 @@ repetem). `playlist.txt`(+_new): troca só com FFmpeg parado (lock Windows).
 - **Não-monotonic DTS / "Failed to update header"**: ruído benigno.
 - **Instagram**: não mencionar "veja no YouTube" NA IMAGEM (algoritmo pune);
   Reels >3 min não recomendados a não-seguidores (daí o corte 177 s).
+- **Artigo truncado em ~2.000 palavras**: era `max_tokens=3500` + transcrição
+  cortada em 24k chars. Agora `ARTICLE_MAX_TOKENS=16000` /
+  `ARTICLE_MAX_CHARS=150000` e aviso no log quando `stop_reason=max_tokens`.
 - **Título do artigo** = literal do vídeo, só caixa normalizada pela IA
   (validação: mesmas palavras ou usa o original).
 

@@ -703,8 +703,13 @@ def srt_to_text(path: Path) -> str:
     return " ".join(out)
 
 
+ARTICLE_MAX_TOKENS = int(_get("ARTICLE_MAX_TOKENS", 16000))  # saída do artigo
+ARTICLE_MAX_CHARS = int(_get("ARTICLE_MAX_CHARS", 150000))   # transcrição enviada
+
+
 def ai_generate(system: str, user_text: str, max_tokens: int = 3500):
-    """Chamada à API da Anthropic; retorna o texto ou None."""
+    """Chamada à API da Anthropic; retorna o texto ou None.
+    Avisa no log se a resposta foi cortada pelo limite de tokens."""
     import requests
     r = requests.post(
         "https://api.anthropic.com/v1/messages",
@@ -718,7 +723,11 @@ def ai_generate(system: str, user_text: str, max_tokens: int = 3500):
     if not r.ok:
         log(f"ERRO na API de texto: {r.text[:200]}")
         return None
-    return "".join(b.get("text", "") for b in r.json().get("content", [])
+    j = r.json()
+    if j.get("stop_reason") == "max_tokens":
+        log(f"AVISO: resposta da IA truncada em {max_tokens} tokens "
+            "(aumente ARTICLE_MAX_TOKENS).")
+    return "".join(b.get("text", "") for b in j.get("content", [])
                    if b.get("type") == "text")
 
 
@@ -897,8 +906,12 @@ def publish_video_article(video_id: str, title: str, transcript: str,
         if sub.get("voice"):
             system += ("\nInstruções adicionais de estilo do autor: "
                        + sub["voice"])
+        if len(transcript) > ARTICLE_MAX_CHARS:
+            log(f"AVISO: transcrição de {video_id} tem {len(transcript)} chars; "
+                f"enviando só os primeiros {ARTICLE_MAX_CHARS}.")
         out = ai_generate(system, f"Título do vídeo: {title}\n\n"
-                                  f"Transcrição:\n{transcript[:24000]}")
+                                  f"Transcrição:\n{transcript[:ARTICLE_MAX_CHARS]}",
+                          max_tokens=ARTICLE_MAX_TOKENS)
         art = _parse_sections(out or "")
         if not art["artigo"]:
             log(f"Substack: IA não gerou artigo para {video_id}.")
