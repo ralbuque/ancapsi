@@ -128,7 +128,12 @@ toda; nas outras cenas, manchete em cima, imagem na janela `JANELA_L` x
 cobre com título e botões: não pôr nada ali. O pedido ao HeyGen vai com
 `aspect_ratio` 9:16 e `fit` cover; a foto dela é 4:5, e sem isso voltam faixas
 claras em volta. Avatar pago antes, em 16:9, continua valendo: `animar()` aceita
-a chave antiga e a montagem recorta o meio, um pouco menos nítido. `automatico: False` de propósito: o Ricardo aprova o áudio antes
+a chave antiga e a montagem recorta o meio, um pouco menos nítido. O cenário faz parte do visual ("look") do avatar: para mudar o fundo, troca-se o
+`avatar_id` por outro visual do mesmo grupo (`video.py visuais` lista os IDs e
+baixa as fotos; `teste --avatar ID` experimenta). Não usamos `background` nem
+`remove_background`: recorte de cabelo solto deixa halo, e a documentação não
+garante o recorte em avatar de foto. Trocar o `avatar_id` muda a chave do pedido:
+o vídeo já pago é refeito e cobrado se rodar `gerar`. `automatico: False` de propósito: o Ricardo aprova o áudio antes
 de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →

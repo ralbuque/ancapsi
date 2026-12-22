@@ -20,6 +20,7 @@ resultado com o nome do --avatar.mp4 e rode "montar".
 
 Comandos (sem número, valem para todos os roteiros do último dia):
   python video.py conferir       chave, saldo e avatar; não gasta nada
+  python video.py visuais        outros visuais dela (roupa, cenário) e os IDs
   python video.py teste          10 s em cada modelo, para comparar
   python video.py preparar 1     só o áudio para o HeyGen (roteiro 1)
   python video.py gerar 1        faz tudo; o que já foi pago não repete
@@ -553,6 +554,43 @@ class Produtor:
             self.p(f"  cobrança da conta: {conta.get('billing_type')}; a API "
                    "usa saldo próprio, separado do plano do site")
 
+    def visuais(self) -> bool:
+        """Lista os visuais ("looks") do avatar e salva a foto de cada um. O
+        cenário faz parte do visual: trocar o fundo é trocar o avatar_id."""
+        import requests
+        grupo = self.look().get("group_id")
+        if not grupo:
+            raise ErroVideo("o HeyGen não informou o grupo deste avatar")
+        pasta = roteiros.SAIDA_DIR / "amostras" / "visuais"
+        pasta.mkdir(parents=True, exist_ok=True)
+        lista = self.api("GET", "/v3/avatars/looks",
+                         params={"group_id": grupo, "limit": 50})
+        for v in lista:
+            motores = v.get("supported_api_engines") or []
+            self.p(f"{v['id']}  {v.get('name')}"
+                   + ("  <- EM USO" if v["id"] == self.cfg["avatar_id"]
+                      else ""))
+            self.p(f"  {v.get('image_width')}x{v.get('image_height')} | "
+                   f"{v.get('status') or 'pronto'} | modelos: "
+                   f"{', '.join(motores)}")
+            if not v.get("preview_image_url"):
+                continue
+            try:
+                r = requests.get(v["preview_image_url"], timeout=60)
+                r.raise_for_status()
+            except requests.RequestException as e:
+                self.p(f"  AVISO: a foto não baixou ({type(e).__name__})")
+                continue
+            tipo = r.headers.get("Content-Type", "")
+            foto = pasta / (v["id"] + (".png" if "png" in tipo else ".webp"
+                                       if "webp" in tipo else ".jpg"))
+            foto.write_bytes(r.content)
+        self.p(f"{len(lista)} visuais. Fotos em {pasta}")
+        self.p("Para trocar, ponha o ID em VIDEO[\"avatar_id\"], no config.py. "
+               "Para ver antes: python video.py teste --avatar ID "
+               "--motor avatar_iii")
+        return bool(lista)
+
     def teste(self, arq: Path, motores: list) -> bool:
         """O mesmo começo de narração em cada modelo, para comparar."""
         voz = roteiros.slug(self.cfg["voz"])
@@ -578,7 +616,8 @@ class Produtor:
                 if v["status"] == "failed":
                     raise ErroVideo(f"{v.get('failure_code')}: "
                                     f"{v.get('failure_message')}")
-                dst = pasta / f"avatar--{motor}.mp4"
+                dst = pasta / (f"avatar--{motor}--"
+                               f"{self.cfg['avatar_id'][:8]}.mp4")
                 self.baixar(v["video_url"], dst)
                 self.p(f"  veja em {dst}")
                 certos += 1
@@ -845,7 +884,10 @@ def main() -> int:
         epilog="Sem número, vale para todos os roteiros do último dia.")
     sub = ap.add_subparsers(dest="acao", required=True)
     sub.add_parser("conferir", help="chave, saldo e avatar; não gasta nada")
+    sub.add_parser("visuais", help="outros visuais dela e os IDs; não gasta "
+                                   "nada")
     t = sub.add_parser("teste", help="10 s em cada modelo, para comparar")
+    t.add_argument("--avatar", help="testa outro ID sem mudar o config.py")
     t.add_argument("--motor", action="append", choices=list(PRECOS),
                    help="só este modelo (repetível)")
     for nome, ajuda in (
@@ -864,11 +906,16 @@ def main() -> int:
     import ancapsi              # log, avisos e chaves do programa principal
     g = roteiros.Gerador(ancapsi.ROTEIROS, ancapsi.ANTHROPIC_API_KEY,
                          ancapsi.log, ancapsi.notify, ancapsi.CLOCK_UTC_OFFSET)
-    v = Produtor(configuracao(), g)
+    cfg = configuracao()
+    if getattr(args, "avatar", None):
+        cfg["avatar_id"] = args.avatar
+    v = Produtor(cfg, g)
     try:
         if args.acao == "conferir":
             v.conferir()
             return 0
+        if args.acao == "visuais":
+            return 0 if v.visuais() else 1
         arqs = achar_roteiros(getattr(args, "roteiros", []))
         if not arqs:
             v.p("Nenhum roteiro em roteiros/. Gere com: "
