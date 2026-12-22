@@ -255,6 +255,7 @@ NARRACAO = {
 # Chave e saldo: app.heygen.com/developers/api
 # Conferir sem gastar:  python video.py conferir
 # Comparar modelos:     python video.py teste       (10 s em cada um)
+# Trocar o cenário:     python video.py visuais     (mostra os IDs, não gasta)
 # Fazer o vídeo:        python video.py gerar 1     (1 = roteiro 1 do dia)
 VIDEO = {
     "api_key": "",

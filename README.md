@@ -83,6 +83,7 @@ A API do HeyGen tem saldo próprio, separado do plano do site. Chave e saldo: ap
 
 - Conferir chave, saldo e avatar, sem gastar: `python video.py conferir`.
 - Comparar o modelo simples e o realista: `python video.py teste` (10 s em cada um).
+- Trocar o cenário ou a roupa dela: `python video.py visuais` mostra os visuais do avatar e salva as fotos em `roteiros/amostras/visuais/`, sem gastar. Teste um com `python video.py teste --avatar ID --motor avatar_iii` (10 s, uns US$ 0,17) e, se gostar, ponha o ID em `avatar_id`, no `config.py`. Visual novo se cria no site do HeyGen, dentro do mesmo avatar.
 - Fazer o vídeo do roteiro 1 do dia: `python video.py gerar 1`. Se cair no meio, rode de novo: o que já foi pedido não é cobrado outra vez.
 - Usar os créditos do plano do site: `python video.py preparar 1`, suba o `.wav` no HeyGen, salve o vídeo com o nome que o programa mostrar e rode `python video.py montar 1`.
 
