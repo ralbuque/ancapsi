@@ -146,6 +146,14 @@ GUEST_CHANNELS = _get("GUEST_CHANNELS", [])
 # dos convidados + "hour" (hora local do sorteio) e "no_repeat_days".
 CLASSIC = _get("CLASSIC", {})
 
+# Acervo de texto (transcrição + referências de cada vídeo), em acervo/.
+# Só texto; ao passar do teto, os registros mais antigos são apagados.
+ACERVO_ENABLED = bool(_get("ACERVO_ENABLED", True))
+ACERVO_MAX_MB = float(_get("ACERVO_MAX_MB", 500))
+
+# Gerador diário de roteiros (roteiros.py); padrões em roteiros.PADROES
+ROTEIROS = _get("ROTEIROS", {}) or {}
+
 
 def _guest_cfgs() -> list:
     return list(GUEST_CHANNELS) + ([CLASSIC] if CLASSIC.get("url") else [])
@@ -236,6 +244,7 @@ PLAYLIST_PENDING = BASE_DIR / "playlist_new.txt"
 BUMPER_SOURCE = BASE_DIR / BUMPER_SOURCE_NAME
 BUMPER_TS = BASE_DIR / "bumper.ts"
 SHORTS_DIR = BASE_DIR / "shorts"
+ACERVO_DIR = BASE_DIR / "acervo"
 GUESTS_DIR = BASE_DIR / "guests"
 
 
@@ -391,8 +400,10 @@ def _alert_from_log(msg: str) -> None:
                      daemon=True, name="alert").start()
 
 
-def notify(subject: str, body: str) -> None:
-    """Envia o aviso (e-mail via SMTP e/ou Telegram). Nunca levanta exceção."""
+def notify(subject: str, body: str) -> list:
+    """Envia o aviso (e-mail via SMTP e/ou Telegram). Nunca levanta exceção.
+    Retorna os canais em que o envio deu certo."""
+    sent = []
     body = f"{body}\n\n{datetime.now():%d/%m/%Y %H:%M} — {CHANNEL_URL}"
     to = ALERTS.get("email_to")
     if to and ALERTS.get("smtp_user") and ALERTS.get("smtp_password"):
@@ -410,18 +421,27 @@ def notify(subject: str, body: str) -> None:
                 srv.starttls()
                 srv.login(ALERTS["smtp_user"], ALERTS["smtp_password"])
                 srv.send_message(m)
+            sent.append("e-mail")
         except Exception as e:      # noqa: BLE001 — sem log() (recursão)
             print(f"[alerta] e-mail falhou: {e}", flush=True)
     tok, chat = ALERTS.get("telegram_bot_token"), ALERTS.get("telegram_chat_id")
     if tok and chat:
         try:
             import requests
-            requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
-                          json={"chat_id": chat,
-                                "text": f"{subject}\n\n{body}"[:4000]},
-                          timeout=30)
+            full = f"{subject}\n\n{body}"
+            for i in range(0, len(full), 4000):  # limite por mensagem: 4096
+                r = requests.post(
+                    f"https://api.telegram.org/bot{tok}/sendMessage",
+                    json={"chat_id": chat, "text": full[i:i + 4000]},
+                    timeout=30)
+                if not r.ok:
+                    raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
+            sent.append("Telegram")
         except Exception as e:      # noqa: BLE001
-            print(f"[alerta] telegram falhou: {e}", flush=True)
+            # a URL da API contém o token: não pode ir para o console
+            print("[alerta] telegram falhou: "
+                  + str(e).replace(tok, "***"), flush=True)
+    return sent
 
 
 def _touch_state(key: str) -> None:
@@ -811,6 +831,59 @@ def srt_to_text(path: Path) -> str:
             continue
         out.append(s)
     return " ".join(out)
+
+
+def prune_acervo(keep: Path = None) -> None:
+    """Mantém o acervo dentro de ACERVO_MAX_MB, apagando os mais antigos."""
+    files = []
+    for f in ACERVO_DIR.glob("*/*.json"):
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        files.append((st.st_mtime, st.st_size, f))
+    total = sum(size for _, size, _ in files)
+    limit = ACERVO_MAX_MB * 1_000_000
+    removed = 0
+    for _, size, f in sorted(files, key=lambda x: x[0]):
+        if total <= limit:
+            break
+        if f == keep:
+            continue
+        safe_unlink(f)
+        if not f.exists():
+            total -= size
+            removed += 1
+    if removed:
+        log(f"Acervo: {removed} registro(s) antigo(s) apagado(s) "
+            f"(teto de {ACERVO_MAX_MB:g} MB).")
+
+
+def save_to_acervo(video_id: str, channel: str, title: str, refs: list,
+                   srt_path: Path) -> None:
+    """Guarda transcrição e referências em acervo/<canal>/<id>.json.
+    Nunca levanta exceção: o acervo não pode atrapalhar a publicação."""
+    if not ACERVO_ENABLED:
+        return
+    try:
+        text = srt_to_text(srt_path)
+        if not text:
+            return
+        folder = ACERVO_DIR / channel
+        folder.mkdir(parents=True, exist_ok=True)
+        dst = folder / f"{video_id}.json"
+        part = dst.with_suffix(".part")
+        part.write_text(json.dumps(
+            {"id": video_id, "canal": channel, "titulo": title,
+             "url": f"https://youtu.be/{video_id}",
+             "salvo_em": datetime.now(timezone.utc).isoformat(
+                 timespec="seconds"),
+             "referencias": refs, "transcricao": text},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+        part.replace(dst)
+        prune_acervo(keep=dst)
+    except Exception as e:      # noqa: BLE001
+        log(f"AVISO: falha ao guardar {video_id} no acervo: {e}")
 
 
 ARTICLE_MAX_TOKENS = int(_get("ARTICLE_MAX_TOKENS", 16000))  # saída do artigo
@@ -1832,6 +1905,7 @@ def download_and_normalize(video_id: str, out_dir: Path = None, cut_end=None,
     # título e referências lidos do .info.json (sempre UTF-8 — o stdout do
     # yt-dlp.exe sai na codificação regional do Windows e corrompe acentos)
     title = ""
+    refs = []
     info = TMP_DIR / f"{video_id}.info.json"
     if info.exists():
         try:
@@ -1870,6 +1944,8 @@ def download_and_normalize(video_id: str, out_dir: Path = None, cut_end=None,
             log(f"Transcrevendo {video_id} (Whisper)...")
             if generate_srt(raw, srt):
                 srt_ok = srt
+                save_to_acervo(video_id, "principal" if out_dir == VIDEO_DIR
+                               else out_dir.name, title, refs, srt)
             else:
                 log(f"AVISO: nenhuma fala detectada em {video_id} — sem legenda.")
         except Exception as e:
@@ -2256,12 +2332,51 @@ def prune_old(keep_ids: list) -> None:
             safe_unlink(f)  # se estiver em uso, tenta no próximo ciclo
 
 
+# ----------------------------- ROTEIROS --------------------------------
+
+_roteiros_thread = None
+
+
+def _gerador_roteiros():
+    """Gerador configurado, ou None se desligado ou sem requisito."""
+    import importlib.util
+    import roteiros
+    if not {**roteiros.PADROES, **ROTEIROS}["enabled"]:
+        return None
+    if not ANTHROPIC_API_KEY:
+        log("[roteiros] AVISO: sem ANTHROPIC_API_KEY no config.py.")
+        return None
+    if importlib.util.find_spec("anthropic") is None:
+        log("ERRO nos roteiros: falta a biblioteca da Anthropic. Instale com: "
+            f'"{sys.executable}" -m pip install anthropic')
+        return None
+    return roteiros.Gerador(ROTEIROS, ANTHROPIC_API_KEY, log, notify,
+                            CLOCK_UTC_OFFSET)
+
+
+def detect_roteiros() -> None:
+    """Na hora configurada, gera os roteiros do dia em uma thread própria:
+    leva vários minutos e não pode atrasar a detecção nem as publicações."""
+    global _roteiros_thread
+    try:
+        if _roteiros_thread and _roteiros_thread.is_alive():
+            return
+        g = _gerador_roteiros()
+        if g and g.na_hora():
+            _roteiros_thread = threading.Thread(target=g.executar, daemon=True,
+                                                name="roteiros")
+            _roteiros_thread.start()
+    except Exception as e:
+        log(f"ERRO nos roteiros: {e}")
+
+
 def watcher() -> None:
     """Só DETECÇÃO (rápida): novidades geram aviso imediato e entram na fila;
     o worker faz o trabalho pesado sem atrasar o próximo ciclo."""
     global _last_ids
     VIDEO_DIR.mkdir(exist_ok=True)
     while True:
+        detect_roteiros()   # antes do resto: não depende do YouTube
         try:
             if LIVE_ENABLED:
                 prepare_bumper()
@@ -2957,6 +3072,14 @@ def check_tools() -> None:
 
 def main() -> None:
     check_tools()
+    try:
+        g = _gerador_roteiros()
+        log("[roteiros] " + (
+            f"LIGADO: {g.cfg['quantidade']} por dia a partir das "
+            f"{g.cfg['hora']}h, até {g.cfg['max_palavras']} palavras"
+            if g else "desligado"))
+    except Exception as e:      # noqa: BLE001 — não impede a distribuição
+        log(f"ERRO nos roteiros: {e}")
     log(f"Canal: {CHANNEL_URL}")
     if LIVE_ENABLED:
         log(f"Loop com os últimos {MAX_VIDEOS} vídeos | verificação a cada {CHECK_INTERVAL}s")
@@ -3005,6 +3128,16 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # sem isto, um título em cirílico ou com emoji derruba a thread quando a
+    # saída do Windows não é UTF-8 (ex.: Agendador de Tarefas)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    if len(sys.argv) >= 2 and sys.argv[1] == "roteiros":
+        # gera agora, sem esperar a hora: python ancapsi.py roteiros
+        g = _gerador_roteiros()
+        if not g:
+            sys.exit("Roteiros desligados ou sem requisito (veja acima).")
+        sys.exit(0 if g.executar(manual=True) else 1)
     if len(sys.argv) >= 2 and sys.argv[1] == "alerta":
         # teste: python ancapsi.py alerta  → manda um aviso de teste
         notify("TV ANCAPSU: teste de alerta", "Se você recebeu isto, os "

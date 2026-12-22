@@ -66,6 +66,22 @@ entra na playlist (restart com cooldown 90 s) → X → vertical/Ayrshare →
 artigo Substack → registra p/ resumo do dia. `mark_posted` ANTES de postar
 (máx. 1 tentativa histórica; últimos 300 ids em `titles.json["posted"]`).
 
+## Roteiros por IA (`roteiros.py`, bloco `ROTEIROS`)
+
+Primeira etapa do canal de teste feito por IA. O watcher chama
+`detect_roteiros()` a cada ciclo; na hora, a geração roda em thread própria
+(`roteiros`), para não atrasar a distribuição. Etapas: listagem do Visão
+Libertária → escolha (3 + 2 reservas) → checagem com busca na web (dossiê com
+VEREDITO) → rascunho → revisão contra os 9 roteiros anteriores → encurta até
+2x se passar de `max_palavras` → `.md` + `.json` em `roteiros/<data>/` +
+`notify()`. O `.json` é a entrada das próximas etapas (voz, avatar, imagens).
+`roteiros/estado.json` guarda o progresso do dia e as URLs usadas: queda da
+API retoma de onde parou, máx. 3 tentativas/dia, com 30 min de intervalo.
+Trava de arquivo impede loop e comando manual ao mesmo tempo. Se o layout do
+site mudar, `extrair_noticias` devolve vazio e sai um ERRO. Ricardo quer
+prints de cada passo: usar `self.p()`. O exemplo aprovado é longo de propósito
+(ensina a voz); o tamanho vem do limite no pedido.
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para
@@ -93,6 +109,10 @@ classic_pick/hist, ayr_sent. `schedule.json`(+_new) = grade do AGORA
 `resume.json` ponto de retomada (âncora sempre em item ÚNICO — vinhetas
 repetem). `playlist.txt`(+_new): troca só com FFmpeg parado (lock Windows).
 `log.txt` (rotação 5 MB).
+`acervo/<canal>/<id>.json` = título, transcrição e referências de cada vídeo
+processado (canal principal em `principal/`), gravado logo após o Whisper;
+base de exemplos para o gerador de roteiros. Só texto, teto `ACERVO_MAX_MB`
+(500), apaga os mais antigos. Depende de `BURN_SUBTITLES=True`.
 
 ## Lições aprendidas (NÃO reaprender do jeito difícil)
 

@@ -21,7 +21,7 @@ Abra o PowerShell **como administrador** e rode:
 winget install Python.Python.3.12
 winget install Gyan.FFmpeg
 winget install yt-dlp.yt-dlp
-pip install faster-whisper tweepy requests
+pip install faster-whisper tweepy requests anthropic
 ```
 
 Use SEMPRE o Python 3.12 (há um 3.9 antigo na máquina). Feche e reabra o PowerShell e confirme: `python --version`, `ffmpeg -version`, `yt-dlp --version`.
@@ -54,6 +54,17 @@ Agendador de Tarefas → Criar Tarefa: "Executar estando o usuário conectado ou
 ## 5. Legendas
 
 Modelo em `WHISPER_MODEL` (`medium` em uso; `small` é 3x mais rápido com qualidade boa). `vocabulario.txt` (nomes próprios) e `correcoes.txt` (`errado => certo`) melhoram a transcrição.
+
+O texto de cada transcrição e os links de referência ficam em `acervo/` (só texto). O limite é `ACERVO_MAX_MB` (500 MB por padrão); ao atingi-lo, os mais antigos são apagados.
+
+## Roteiros diários por IA
+
+Todo dia, a partir das 7h de Brasília, o `roteiros.py` escolhe 3 notícias do Visão Libertária, checa os fatos na internet, escreve, revisa e entrega os roteiros em `roteiros/AAAA-MM-DD/` e pelos canais de `ALERTS`. Nada é publicado.
+
+- Requer `python -m pip install anthropic` e `ANTHROPIC_API_KEY`.
+- Tamanho, quantidade e hora: bloco `ROTEIROS` do `config.py` (`max_palavras` é o limite do texto falado).
+- Estilo: edite `roteiros_estilo.md`; o exemplo aprovado fica em `roteiros_exemplo.md`.
+- Gerar agora: `python ancapsi.py roteiros`. Cada passo aparece no console e no `log.txt` com `[roteiros]`.
 
 ## Publicação automática no X (opcional)
 

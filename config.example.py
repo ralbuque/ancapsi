@@ -196,6 +196,31 @@ SUBSTACK = {
 ARTICLE_MAX_TOKENS = 16000   # saída (≈ 9.000 palavras)
 ARTICLE_MAX_CHARS = 150000   # transcrição enviada (≈ 25.000 palavras)
 
+# --- Acervo de transcrições (pasta acervo/, só texto) ---
+# Guarda título, transcrição e links de referência de cada vídeo processado,
+# como exemplos de estilo para o gerador de roteiros. Ao atingir o teto,
+# apaga os registros mais antigos.
+ACERVO_ENABLED = True
+ACERVO_MAX_MB = 500
+
+# --- Gerador diário de roteiros (roteiros.py) ---
+# Todo dia escolhe notícias do Visão Libertária, checa os fatos na internet e
+# escreve os roteiros. Grava em roteiros/AAAA-MM-DD/ e envia pelos canais de
+# ALERTS. Não publica nada. Usa ANTHROPIC_API_KEY e "pip install anthropic".
+# Rodar na hora: python ancapsi.py roteiros
+ROTEIROS = {
+    "enabled": True,
+    "hora": 7,              # hora de Brasília (CLOCK_UTC_OFFSET)
+    "quantidade": 3,        # roteiros por dia
+    "max_palavras": 500,    # LIMITE de tamanho: 500 = ~1/3 de um vídeo normal
+                            # (~3 min 20 s); o normal do canal é ~1.470
+    # "esforco": "medium",  # low / medium / high: mais alto = mais caro
+    # "max_buscas": 6,      # buscas na internet por roteiro
+    # "max_idade_dias": 2,  # ignora notícias mais antigas
+    # "modelo": "claude-opus-5-6",
+    # "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSU.",
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto

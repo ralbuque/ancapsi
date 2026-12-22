@@ -26,6 +26,8 @@ chamada.ts
 continuidade.ts
 shorts/
 guests/
+acervo/
+roteiros/
 *.ts
 *.mp4
 __pycache__/
