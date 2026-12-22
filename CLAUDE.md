@@ -145,6 +145,9 @@ nome (não passa pelo buscador) e repete no fim, por até `PACIENCIA`; antes
 desistia na 2ª recusa, e o 1º vídeo real saiu com imagem em 3 de 14 cenas. Ele
 também procura as fotos genéricas que o Openverse não vai procurar. O plano
 grátis do Gemini tem cota zero para imagens: HTTP 429 = falta faturamento.
+Jornal fechado para assinantes: `_cartao()` monta a tela com o título público
+(og:title). O Ricardo assina os jornais, mas não usamos o login dele: os termos
+do O Globo (12.2 e 15.2) proíbem acesso automatizado e publicação.
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)

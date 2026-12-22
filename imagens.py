@@ -4,7 +4,8 @@
 Chamado pela montagem do video.py. Para cada vídeo:
   1. divide os trechos em cenas de uns 7 segundos, nos fins de frase;
   2. o Claude diz o que procurar para cada cena;
-  3. busca candidatas: página da notícia (navegador do próprio servidor),
+  3. busca candidatas: página da notícia (navegador do próprio servidor), ou
+     um cartão com a manchete pública dela, se for só para assinantes;
      fotos de arquivo do Wikimedia Commons e fotos genéricas do Openverse
      (ou do Pexels, para quem já tem chave);
   4. o Claude olha as candidatas e escolhe, ou recusa todas;
@@ -29,6 +30,7 @@ Chave grátis do Openverse, uma vez só:
 import argparse
 import base64
 import hashlib
+import html
 import ipaddress
 import json
 import os
@@ -273,7 +275,7 @@ class Buscador:
                    + f" | {e['motivo']}")
             if (not 0 <= i < len(candidatas) or candidatas[i]["cena"] != n
                     or n in boas or candidatas[i]["id"] in usadas
-                    and candidatas[i]["tipo"] != "página"):
+                    and candidatas[i]["tipo"] not in ("página", "cartão")):
                 continue
             usadas.add(candidatas[i]["id"])
             boas[n] = candidatas[i]
@@ -303,9 +305,10 @@ class Buscador:
             if pag >= 0 and (pag in fotos_pag
                              or len(fotos_pag) < MAX_PAGINAS):
                 if pag not in fotos_pag:
-                    fotos_pag[pag] = self._pagina(paginas[pag])
-                if fotos_pag[pag]:
-                    achadas.append({**fotos_pag[pag], "cena": n})
+                    fotos_pag[pag] = [x for x in (
+                        self._pagina(paginas[pag]),
+                        self._cartao(paginas[pag])) if x]
+                achadas += [{**x, "cena": n} for x in fotos_pag[pag]]
         fila = [(n, fonte, busca, x[campo]) for n, x in enumerate(pedidos)
                 for fonte, busca, campo in fontes
                 if x[campo] and (fonte != "Openverse" or com_openverse is None
@@ -583,11 +586,21 @@ class Buscador:
         if not endereco_publico(url):
             self.p("    AVISO: endereço inválido ou fora do ar")
             return None
+        dados, amostra = self._fotografar(navegador, url, "1280,900")
+        if not dados:
+            return None
+        return {"tipo": "página", "id": url, "dados": dados,
+                "amostra": amostra, "rotulo": f"página de {site}",
+                "credito": f"Fonte: {site}", "fonte": ""}
+
+    def _fotografar(self, navegador: str, url: str, janela: str) -> tuple:
+        """(imagem, miniatura para o Claude), ou (None, None)."""
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             foto = Path(tmp) / "pagina.png"
             cmd = [navegador, "--headless=new", f"--screenshot={foto}",
-                   # 1920x1350: sobra altura para a página rolar devagar
-                   "--window-size=1280,900", "--force-device-scale-factor=1.5",
+                   # 1280x900 vira 1920x1350: sobra altura para rolar devagar
+                   f"--window-size={janela}",
+                   "--force-device-scale-factor=1.5",
                    "--hide-scrollbars", "--mute-audio", "--no-first-run",
                    "--disable-extensions", "--lang=pt-BR", "--timeout=20000",
                    f"--user-data-dir={Path(tmp) / 'perfil'}", url]
@@ -600,19 +613,50 @@ class Buscador:
                 self.p(f"    AVISO: o navegador falhou ({type(e).__name__})")
             if not foto.exists():
                 self.p("    AVISO: a página não abriu")
-                return None
+                return None, None
             menor = Path(tmp) / "menor.jpg"     # para o Claude ver
             subprocess.run(["ffmpeg", "-y", "-nostdin", "-loglevel", "error",
                             "-i", str(foto), "-vf", "scale=960:-2",
                             str(menor)], capture_output=True)
             if not menor.exists():
                 self.p("    AVISO: a foto da página saiu com defeito")
-                return None
+                return None, None
             dados, amostra = foto.read_bytes(), menor.read_bytes()
         self.p(f"    ok, {len(dados) / 1024:.0f} KB")
-        return {"tipo": "página", "id": url, "dados": dados,
-                "amostra": amostra, "rotulo": f"página de {site}",
-                "credito": f"Fonte: {site}", "fonte": ""}
+        return dados, amostra
+
+    def _cartao(self, url: str) -> dict:
+        """Tela com a manchete e o nome do jornal, para quando a página é só
+        para assinantes. Usa apenas o título público, o mesmo que aparece ao
+        compartilhar o link; sem login, por causa dos termos dos jornais."""
+        site = (urlparse(url).hostname or "").removeprefix("www.")
+        navegador = achar_navegador(self.cfg["navegador"])
+        if not navegador or not endereco_publico(url):
+            return None
+        try:
+            jornal, titulo, data = manchete(self._baixar(url))
+        except ErroImagem as e:
+            self.p(f"    AVISO: sem cartão de {site}: {e}")
+            return None
+        if not titulo:
+            self.p(f"    AVISO: sem cartão de {site}: página sem título")
+            return None
+        jornal = jornal or site
+        self.p(f"  cartão: {jornal}: {titulo}")
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            arq = Path(tmp) / "cartao.html"
+            arq.write_text(CARTAO.format(
+                jornal=html.escape(jornal), titulo=html.escape(titulo),
+                data=html.escape(data),
+                corpo=60 if len(titulo) <= 70 else 50 if len(titulo) <= 110
+                else 42), encoding="utf-8")
+            dados, amostra = self._fotografar(navegador, arq.as_uri(),
+                                              "1280,720")
+        if not dados:
+            return None
+        return {"tipo": "cartão", "id": f"cartao {url}", "dados": dados,
+                "amostra": amostra, "rotulo": f"cartão com a manchete de "
+                f"{jornal}", "credito": f"Fonte: {site}", "fonte": ""}
 
     # ---------------------------- ILUSTRAÇÃO ---------------------------
 
@@ -757,6 +801,25 @@ def nome_proprio(descricao: str, roteiro: str) -> str:
     return ""
 
 
+def manchete(pagina: bytes) -> tuple:
+    """(jornal, título, data) dos dados públicos de compartilhamento."""
+    try:
+        texto = pagina.decode("utf-8")
+    except UnicodeDecodeError:
+        texto = pagina.decode("cp1252", errors="replace")
+    metas = {}
+    for tag in re.findall(r"<meta\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", texto,
+                          re.I):
+        attrs = {k.lower(): a or b for k, a, b in re.findall(
+            r"([\w:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag)}
+        nome = (attrs.get("property") or attrs.get("name") or "").lower()
+        metas.setdefault(nome, roteiros._limpar(attrs.get("content", "")))
+    dia = re.match(r"(\d{4})-(\d\d)-(\d\d)",
+                   metas.get("article:published_time", ""))
+    return (metas.get("og:site_name", "")[:60], metas.get("og:title", "")[:200],
+            "/".join(reversed(dia.groups())) if dia else "")
+
+
 def endereco_publico(url: str) -> bool:
     """O link vem de sugestão de usuário: nada de abrir a rede interna."""
     u = urlparse(url)
@@ -782,6 +845,17 @@ def achar_navegador(escolhido: str = "") -> str:
     return next(filter(None, map(shutil.which, (
         "msedge", "google-chrome", "chromium"))), "")
 
+
+# as cores e a margem de baixo combinam com a manchete e a legenda do video.py
+CARTAO = """<!doctype html><meta charset="utf-8"><style>
+body{{margin:0;height:720px;background:#10151F;font-family:Georgia,serif}}
+div{{position:absolute;left:110px;right:110px;top:90px;height:390px;
+box-sizing:border-box;background:#fff;border-top:10px solid #FFD700;
+padding:34px 48px;overflow:hidden}}
+b{{font:bold 28px Arial,sans-serif;color:#10151F}}
+i{{font:normal 22px Arial,sans-serif;color:#666;float:right}}
+h1{{font-size:{corpo}px;line-height:1.15;margin:26px 0 0;color:#111}}
+</style><div><i>{data}</i><b>{jornal}</b><h1>{titulo}</h1></div>"""
 
 REGRAS_PLANO = """Você é o editor de imagens de um canal brasileiro de \
 notícias comentadas. Em parte do vídeo a apresentadora aparece; nas cenas \
@@ -819,6 +893,9 @@ notícias comentadas. Cada cena vem com o texto falado e as imagens \
 candidatas. Para cada cena, dê o número da melhor imagem, ou -1 se nenhuma \
 servir. Sem imagem a cena mostra a manchete, o que é melhor que uma imagem \
 errada.
+
+Entre a página da notícia e o cartão com a manchete dela, prefira a página \
+se ela abriu limpa; senão, use o cartão.
 
 Recuse a imagem:
 - sem relação clara com o que a cena diz;
