@@ -69,6 +69,7 @@ PEXELS = "https://api.pexels.com/v1/search"
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/"
 
 FPS = 30                        # o mesmo do video.py
+JANELA_L, JANELA_A = 1920, 1080 # espaço das imagens no vídeo
 CENA_MINIMA = 3.5               # segundos
 MAX_PAGINAS = 3                 # páginas fotografadas por vídeo
 MAX_CANDIDATAS = 80             # imagens em um pedido ao Claude
@@ -99,10 +100,9 @@ def configuracao() -> dict:
 
 
 class Buscador:
-    def __init__(self, cfg: dict, gerador, tela: tuple = (1920, 1080)):
+    def __init__(self, cfg: dict, gerador):
         self.cfg = {**PADROES, **(cfg or {})}
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
-        self.tela = tela        # largura e altura do vídeo
         self.custo = 0.0        # só o Gemini; o Claude soma no gerador
         self._ficha = None      # acesso ao Openverse e quando vence
 
@@ -643,7 +643,7 @@ class Buscador:
             self.p(f"    AVISO: sem cartão de {site}: página sem título")
             return None
         jornal = jornal or site
-        larg, alt = (int(x / 1.5) for x in self.tela)   # a foto sai em 1,5x
+        larg, alt = (int(x / 1.5) for x in (JANELA_L, JANELA_A))  # sai em 1,5x
         self.p(f"  cartão: {jornal}: {titulo}")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             arq = Path(tmp) / "cartao.html"
@@ -858,6 +858,9 @@ padding:34px 48px;overflow:hidden}}
 b{{font:bold 28px Arial,sans-serif;color:#10151F}}
 i{{font:normal 22px Arial,sans-serif;color:#666;float:right}}
 h1{{font-size:{corpo}px;line-height:1.15;margin:26px 0 0;color:#111}}
+/* janela baixa: a legenda fica fora dela, o cartão ocupa tudo */
+@media(max-height:600px){{div{{top:7vh;bottom:7vh;min-height:0;
+max-height:none}}}}
 </style><div><i>{data}</i><b>{jornal}</b><h1>{titulo}</h1></div>"""
 
 REGRAS_PLANO = """Você é o editor de imagens de um canal brasileiro de \
