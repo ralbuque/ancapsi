@@ -5,12 +5,13 @@ Chamado pela montagem do video.py. Para cada vídeo:
   1. divide os trechos em cenas de uns 7 segundos, nos fins de frase;
   2. o Claude diz o que procurar para cada cena;
   3. busca candidatas: página da notícia (navegador do próprio servidor),
-     fotos de arquivo do Wikimedia Commons e banco de imagens do Pexels;
+     fotos de arquivo do Wikimedia Commons e fotos genéricas do Openverse
+     (ou do Pexels, para quem já tem chave);
   4. o Claude olha as candidatas e escolhe, ou recusa todas;
   5. onde nada serviu, uma ilustração por IA (Gemini), se houver chave.
 Cena sem imagem fica com a manchete, e nenhum problema aqui impede o vídeo.
 
-Direitos: do Commons só entram domínio público, CC0 e CC BY; o crédito vai na
+Direitos: do Commons e do Openverse só entram domínio público, CC0 e CC BY; o crédito vai na
 tela e na lista "creditos" do .json, para a descrição do vídeo. A IA só faz
 ilustração, sempre identificada na tela e nunca com pessoas reais.
 
@@ -20,16 +21,23 @@ Saída em roteiros/AAAA-MM-DD/video/:
 
 Para trocar uma imagem, ponha outra com o mesmo número na pasta; para voltar
 à manchete, apague-a. Depois: python video.py montar 1
+
+Chave grátis do Openverse, uma vez só:
+  python imagens.py registrar seu@email.com   pede a chave e mostra na tela
+  python imagens.py conferir                  diz se ela já está valendo
 """
+import argparse
 import base64
 import hashlib
 import ipaddress
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -39,7 +47,9 @@ import roteiros
 
 PADROES = {
     "enabled": True,
-    "pexels_key": "",           # grátis: pexels.com/api
+    "openverse_id": "",         # grátis: python imagens.py registrar <e-mail>
+    "openverse_secret": "",
+    "pexels_key": "",           # o Pexels parou de dar chaves em dez/2026
     "gemini_key": "",           # paga: aistudio.google.com/apikey
     "modelo_ia": "gemini-3.1-flash-lite-image",
     "max_ia": 4,                # ilustrações por vídeo; 0 = nenhuma
@@ -52,6 +62,7 @@ PRECOS_IA = {"gemini-3.1-flash-lite-image": 0.034,
              "gemini-3.1-flash-image": 0.067}
 
 COMMONS = "https://commons.wikimedia.org/w/api.php"
+OPENVERSE = "https://api.openverse.org/v1/"
 PEXELS = "https://api.pexels.com/v1/search"
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/"
 
@@ -83,6 +94,7 @@ class Buscador:
         self.cfg = {**PADROES, **(cfg or {})}
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self.custo = 0.0        # só o Gemini; o Claude soma no gerador
+        self._ficha = None      # acesso ao Openverse e quando vence
 
     def p(self, msg: str) -> None:
         for linha in str(msg).splitlines() or [""]:
@@ -265,7 +277,14 @@ class Buscador:
     def _candidatas(self, pedidos: list, paginas: list) -> list:
         """Miniaturas para o Claude ver. Uma fonte fora do ar não para as
         outras."""
-        achadas, fotos_pag, falhas = [], {}, {"Commons": 0, "Pexels": 0}
+        achadas, fotos_pag, falhas = [], {}, {}
+        fontes = [("Commons", self._commons, "foto")]
+        if self.cfg["openverse_id"] and self.cfg["openverse_secret"]:
+            fontes.append(("Openverse", self._openverse, "banco"))
+        if self.cfg["pexels_key"]:
+            fontes.append(("Pexels", self._pexels, "banco"))
+        self.p("  buscando em: página da notícia, "
+               + ", ".join(f[0] for f in fontes))
         for n, x in enumerate(pedidos):
             pag = x["pagina"]
             if pag >= 0 and (pag in fotos_pag
@@ -274,16 +293,14 @@ class Buscador:
                     fotos_pag[pag] = self._pagina(paginas[pag])
                 if fotos_pag[pag]:
                     achadas.append({**fotos_pag[pag], "cena": n})
-            for fonte, busca in (("Commons", self._commons),
-                                 ("Pexels", self._pexels)):
-                termo = x["foto" if fonte == "Commons" else "banco"]
-                if not termo or falhas[fonte] >= 2 or (
-                        fonte == "Pexels" and not self.cfg["pexels_key"]):
+            for fonte, busca, campo in fontes:
+                termo = x[campo]
+                if not termo or falhas.get(fonte, 0) >= 2:
                     continue
                 try:
                     itens = busca(termo)
                 except ErroImagem as e:
-                    falhas[fonte] += 1      # duas seguidas: desiste dela
+                    falhas[fonte] = falhas.get(fonte, 0) + 1    # duas seguidas: desiste dela
                     self.p(f"  AVISO: {fonte}: \"{termo}\" falhou: {e}")
                     continue
                 falhas[fonte] = 0
@@ -388,6 +405,78 @@ class Buscador:
         self.p(f"  Commons: \"{termo}\": {len(achadas)} achadas, {len(boas)} "
                "com licença e tamanho bons")
         return boas[:3]
+
+    def _acesso_openverse(self) -> dict:
+        """Cabeçalho de acesso; a ficha vale algumas horas."""
+        if not self._ficha or time.time() > self._ficha[1]:
+            r = self._json("POST", f"{OPENVERSE}auth_tokens/token/", data={
+                "grant_type": "client_credentials",
+                "client_id": self.cfg["openverse_id"],
+                "client_secret": self.cfg["openverse_secret"]})
+            self._ficha = (r["access_token"],
+                           time.time() + r.get("expires_in", 3600) - 300)
+        return {"Authorization": f"Bearer {self._ficha[0]}"}
+
+    def _openverse(self, termo: str) -> list:
+        r = self._json("GET", f"{OPENVERSE}images/",
+                       headers=self._acesso_openverse(), params={
+                           "q": termo, "license": "cc0,pdm,by",
+                           "aspect_ratio": "wide", "page_size": 20})
+        achadas, boas = r.get("results", []), []
+        for f in achadas:
+            tipo = f.get("license")
+            if (tipo not in ("cc0", "pdm", "by") or f.get("mature")
+                    or (f.get("width") or 0) < LARGURA_MINIMA):
+                continue
+            licenca = {"cc0": "CC0", "pdm": "domínio público"}.get(
+                tipo, f"CC BY {f.get('license_version') or ''}".strip())
+            autor = f.get("creator") or "autor não informado"
+            titulo = f.get("title") or termo
+            boas.append({
+                "tipo": "banco", "id": f["url"], "url": f["url"],
+                "miniatura": f["thumbnail"], "rotulo": titulo,
+                "credito": f"Imagem ilustrativa: {autor[:60]} ({licenca})",
+                "fonte": f"\"{titulo[:100]}\", de {autor[:80]}, {licenca} "
+                         f"{f.get('license_url') or ''} (recortada), via "
+                         f"Openverse: {f.get('foreign_landing_url') or ''}"})
+        self.p(f"  Openverse: \"{termo}\": {len(achadas)} achadas, "
+               f"{len(boas)} com licença e tamanho bons")
+        return boas[:3]
+
+    def registrar(self, email: str) -> None:
+        """Pede a chave do Openverse. O e-mail vai só para eles."""
+        nome = f"Imagens para vídeos de notícias {secrets.token_hex(3)}"
+        self.p(f"pedindo a chave ao Openverse com o e-mail {email} e o nome "
+               f"\"{nome}\"")
+        r = self._json("POST", f"{OPENVERSE}auth_tokens/register/", json={
+            "name": nome, "email": email,
+            "description": "Finds a few openly licensed photos (CC0, public "
+                           "domain, CC BY) to illustrate short news videos, "
+                           "with on-screen and written attribution."})
+        # print, e não o log: o segredo não deve ficar no log.txt
+        print("\nCopie estas duas linhas para o bloco IMAGENS do config.py:\n"
+              f"    \"openverse_id\": \"{r['client_id']}\",\n"
+              f"    \"openverse_secret\": \"{r['client_secret']}\",\n\n"
+              "Depois clique no link que o Openverse mandou para o seu e-mail "
+              "e rode: python imagens.py conferir\n")
+
+    def conferir(self) -> bool:
+        if not (self.cfg["openverse_id"] and self.cfg["openverse_secret"]):
+            self.p("Openverse: falta preencher openverse_id e "
+                   "openverse_secret no bloco IMAGENS do config.py")
+            return False
+        r = self._json("GET", f"{OPENVERSE}rate_limit/",
+                       headers=self._acesso_openverse())
+        if not r.get("verified"):
+            self.p("Openverse: a chave existe, mas o e-mail não foi "
+                   "confirmado; até lá são só 10 buscas por dia. Clique no "
+                   "link que eles mandaram")
+            return False
+        self.p("Openverse: chave valendo; buscas de hoje: "
+               f"{r.get('requests_today') or 0}")
+        self.p(f"  teste: {len(self._openverse('smartphone repair'))} fotos "
+               "prontas para uso")
+        return True
 
     def _pexels(self, termo: str) -> list:
         r = self._json("GET", PEXELS, headers={
@@ -676,3 +765,31 @@ SCHEMA_ESCOLHA = roteiros._objeto(escolhas={"type": "array", "items":
     roteiros._objeto(cena=_INT, imagem=_INT, motivo=_TXT)})
 SCHEMA_ILUSTRACAO = roteiros._objeto(avaliacoes={"type": "array", "items":
     roteiros._objeto(cena=_INT, aprovada={"type": "boolean"}, motivo=_TXT)})
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Banco de fotos dos vídeos")
+    sub = ap.add_subparsers(dest="acao", required=True)
+    sub.add_parser("registrar", help="pede a chave grátis do Openverse"
+                   ).add_argument("email")
+    sub.add_parser("conferir", help="diz se a chave está valendo")
+    args = ap.parse_args()
+
+    class Tela:                 # sem Claude nem log.txt nestes comandos
+        def _log(self, msg):
+            print(msg)
+    b = Buscador(configuracao(), Tela())
+    try:
+        if args.acao == "registrar":
+            b.registrar(args.email)
+            return 0
+        return 0 if b.conferir() else 1
+    except ErroImagem as e:
+        b.p(f"FALHOU: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    sys.exit(main())

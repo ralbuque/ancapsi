@@ -272,7 +272,10 @@ VIDEO = {
 # Só as imagens:  python video.py imagens 1     (--refazer escolhe outras)
 IMAGENS = {
     "enabled": True,
-    "pexels_key": "",           # banco de fotos, grátis: pexels.com/api
+    # banco de fotos, grátis: python imagens.py registrar seu@email.com
+    "openverse_id": "",
+    "openverse_secret": "",
+    "pexels_key": "",           # só para quem já tem; não dão chaves novas
     "gemini_key": "",           # ilustrações, paga: aistudio.google.com/apikey
     "max_ia": 4,                # ilustrações por vídeo, US$ 0,034 cada
     "segundos": 7,              # duração média de cada imagem

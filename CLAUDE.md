@@ -122,7 +122,7 @@ site → `montar`.
 Chamado por `Produtor.montar()`: divide os trechos sem a Sibila em cenas de ~7 s
 (fim de frase), o Claude planeja as buscas (usa as marcações [NA TELA]), depois
 OLHA as miniaturas e escolhe ou recusa. Fontes: página da notícia fotografada
-pelo Edge/Chrome do servidor em modo headless, Wikimedia Commons, Pexels e
+pelo Edge/Chrome do servidor em modo headless, Wikimedia Commons, Openverse e
 ilustração do Gemini. Regras que não devem afrouxar: do Commons só PD/CC0/CC BY
 (BY-SA pode obrigar o vídeo a ter a mesma licença); IA só faz desenho, com
 rótulo na tela, e `nome_proprio()` recusa pedido que cite alguém, porque pessoa
@@ -132,6 +132,9 @@ montagem que falhar com as imagens é refeita sem elas. O `--imagens.json` tem
 `creditos`, que o envio ao YouTube põe na descrição (CC BY exige). Arquivo com
 tamanho diferente do gravado = trocado à mão, perde o crédito antigo. A API de
 imagem do ElevenLabs exige o plano Pro; ele tem o Creator, por isso o Gemini.
+Banco de fotos: o Pexels parou de dar chaves (12/2026); Pixabay e Unsplash
+pedem uso humano, não automático, e o Pixabay ainda veta contexto político;
+por isso o Openverse, com chave (sem ela são 10 buscas/dia, então fica fora).
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
