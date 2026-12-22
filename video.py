@@ -537,7 +537,14 @@ def produzir_novo(gerador, arq_md: Path) -> None:
     if not (cfg["automatico"] and cfg["api_key"]):
         v.p("vídeo não é automático; para fazer: python video.py gerar")
         return
-    v.produzir(arq_md.with_suffix(".json"))
+    arq = arq_md.with_suffix(".json")
+    if not v.produzir(arq):
+        return
+    try:                    # próxima etapa; o import fica aqui porque o
+        import envio        # envio.py importa este módulo
+        envio.enviar_novo(gerador, arq)
+    except Exception as e:  # noqa: BLE001
+        gerador._log(f"ERRO no envio ao YouTube: {type(e).__name__}: {e}")
 
 
 def dica(status: int, corpo: str) -> str:
