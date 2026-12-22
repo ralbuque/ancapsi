@@ -84,6 +84,12 @@ prints de cada passo: usar `self.p()`. O exemplo aprovado é longo de propósito
 min; alvo 2min30s), por isso `TETO_PALAVRAS` (440, com a chamada) vale mais que
 o `max_palavras` do config.py: o do servidor tinha 600 escrito. Medido em
 22/12/2026: a voz da Sibila fala ~2,75 palavras por segundo.
+**O teto de palavras é estimativa; a garantia é `MAXIMO_SEGUNDOS` (175),
+medido no áudio real** (pedido do Ricardo: sempre abaixo de 3 min). A narração
+que passa é encurtada pelo Claude (`encurtar()`, só cortes, conferido por
+`conferir_corte()`) e refeita, até `MAX_NARRACOES` (3); o texto original fica em
+`--longo.txt`. Se ainda passar: ERRO, sem HeyGen (`gerar`/`preparar` recusam) e
+sem envio. `montar` continua permitido, só para ver.
 
 ## Narração (`narracao.py`, bloco `NARRACAO`)
 
@@ -122,8 +128,7 @@ toda; nas outras cenas, manchete em cima, imagem na janela `JANELA_L` x
 cobre com título e botões: não pôr nada ali. O pedido ao HeyGen vai com
 `aspect_ratio` 9:16 e `fit` cover; a foto dela é 4:5, e sem isso voltam faixas
 claras em volta. Avatar pago antes, em 16:9, continua valendo: `animar()` aceita
-a chave antiga e a montagem recorta o meio, um pouco menos nítido. Acima de
-`MAXIMO_SHORT` (3 min) só avisa. `automatico: False` de propósito: o Ricardo aprova o áudio antes
+a chave antiga e a montagem recorta o meio, um pouco menos nítido. `automatico: False` de propósito: o Ricardo aprova o áudio antes
 de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →

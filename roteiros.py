@@ -63,6 +63,9 @@ PALAVRAS_POR_MINUTO = 165       # medido na voz da Sibila, em 22/12/2026
 # o vídeo é um Short, de até 3 minutos: 440 palavras dão uns 2min40s. Vale
 # mais que o config.py, que pode ter o limite antigo, de 600
 TETO_PALAVRAS = 440
+# trava pela duração real do áudio: 3 minutos, com folga. Acima disso a
+# narração encurta o texto, e nada é gerado no HeyGen nem enviado
+MAXIMO_SEGUNDOS = 175
 # vídeo e canal de Telegram não dão texto para checar
 SITES_IGNORADOS = ("youtube.com", "youtu.be", "t.me")
 
