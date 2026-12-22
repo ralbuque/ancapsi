@@ -245,7 +245,7 @@ NARRACAO = {
     },
     # "modelo": "eleven_multilingual_v2",   # "eleven_v4" é mais expressivo
     # palavras que a voz lê errado: como está escrito -> como deve soar.
-    # ANCAPSI e visaolibertaria.com já estão no programa.
+    # ANCAPSI, ancap.si e visaolibertaria.com já estão no programa.
     "pronuncia": {},
 }
 

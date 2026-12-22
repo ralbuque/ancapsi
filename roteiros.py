@@ -51,9 +51,9 @@ PADROES = {
                "todos que sugerem notícias lá e {obrigado} a você que está "
                "assistindo nosso vídeo. Se você gosta do nosso conteúdo, por "
                "favor, deixe o seu like e se inscreva no canal.",
-    "sugestao": "Essa notícia foi sugerida por {autor}, lá no "
-                "visaolibertaria.com.",
-    "sugestao_sem_autor": "Essa notícia foi sugerida lá no visaolibertaria.com.",
+    "sugestao": "Essa notícia foi sugerida por {autor}, lá no site "
+                "ancap.si.",
+    "sugestao_sem_autor": "Essa notícia foi sugerida lá no site ancap.si.",
 }
 
 MAX_TENTATIVAS = 3              # por dia, quando a API ou o site falham

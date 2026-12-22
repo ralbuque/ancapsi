@@ -51,6 +51,7 @@ APRESENTACAO_NEUTRA = "Esse é o canal ANCAPSI"
 PRONUNCIA = {
     "ANCAPSI": "ANCAPSÍ",
     "ANCAPSU": "Ancapsu",
+    "ancap.si": "ancap ponto sí",
     "visaolibertaria.com": "visão libertaria ponto com",
     "TNT": "T. N. T.",
 }

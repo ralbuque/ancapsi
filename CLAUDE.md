@@ -92,7 +92,8 @@ e `conferir_adaptacao()` recusa se números ou marcações mudarem ou se mais de
 25% do texto for trocado. Assim o mesmo roteiro pode ser comparado em várias
 vozes. A chamada (apresentação, data, quem sugeriu, like) é texto fixo:
 `montar_chamada()` monta e a IA só marca o lugar com [CHAMADA]; a de cada voz
-troca a do Peter. Grafias para a fala (ANCAPSÍ, "visão libertaria ponto com")
+troca a do Peter. Ela cita o ancap.si (domínio novo do Ricardo), mas a coleta
+de notícias continua em visaolibertaria.com (`fonte_url`). Grafias para a fala (ANCAPSÍ, "ancap ponto sí")
 ficam em `PRONUNCIA` e só valem no áudio. A narração feminina é OPCIONAL (pedido do Ricardo): padrão `masculina`.
 A narradora é a Sibila Delfos, do canal ANCAPSI (escolha dele, 22/12/2026).
 Saída em `roteiros/<data>/audio/` (subpasta de propósito: `roteiros_recentes`
