@@ -1,4 +1,4 @@
-# CLAUDE.md — TV ANCAPSU
+# CLAUDE.md — ANCAPSI
 
 Contexto do projeto para o Claude (e humanos). Construído em conversa com
 Ricardo (Peter Turguniev, canal ANCAPSU) entre ago-set/2026. Leia antes de
@@ -7,7 +7,8 @@ mexer em qualquer coisa.
 ## O que é
 
 Automação completa de distribuição de conteúdo do canal ANCAPSU (notícias,
-8–10 vídeos/dia) e canais associados. Um único script (`loop_live.py`) roda
+8–10 vídeos/dia) e canais associados. Um único script (`ancapsi.py`, ex-`loop_live.py`; o
+projeto nasceu como "TV ANCAPSU", live 24/7, e virou o hub de distribuição) roda
 24/7 num **VPS Windows** (8 vCPU/32 GB, caminho `C:\Git\ancapsutv`) e faz:
 
 1. **Live 24/7 no YouTube**: loop dos últimos 20 vídeos do ANCAPSU + canais
@@ -25,7 +26,7 @@ Automação completa de distribuição de conteúdo do canal ANCAPSU (notícias,
    web-only no principal, COM e-mail nos convidados) + "Resumo do dia" às
    22h com e-mail, links inline para os artigos e arte com data carimbada.
 
-## Arquitetura (threads no loop_live.py)
+## Arquitetura (threads no ancapsi.py)
 
 - **streamer** (thread principal): FFmpeg lê `playlist.txt` (concat, SEM
   -stream_loop) e transmite ao RTMP. Re-codifica quando `LOWER_THIRD=True`.
@@ -133,7 +134,7 @@ app do Gmail) e/ou Telegram, com dedupe por tipo de erro (`_alert_key`,
 cooldown 6 h). `health_check()` no watcher: `titles.json["last_ok"]`
 {video, article}; vídeo processado há >36 h depois do último artigo →
 "ALERTA: Substack sem artigo" (típico de `substack.sid` expirado — o cookie
-dura alguns meses). `python loop_live.py alerta` manda um teste.
+dura alguns meses). `python ancapsi.py alerta` manda um teste.
 **Script morto não alerta**: em dez/2026 o processo ficou 8 dias parado
 (13→21/12) sem ninguém notar. Por isso: `heartbeat()` pinga
 `ALERTS["heartbeat_url"]` (healthchecks.io) a cada ciclo do watcher, e
@@ -157,7 +158,7 @@ intacto para religar com `True`.
 ## Operação
 
 Deploy: commit/push aqui → `git pull` no VPS → reiniciar o script
-(`C:\...\Python312\python.exe loop_live.py`; usar SEMPRE o Python312 — há
+(`run_loop.bat`, que chama o Python312 com `ancapsi.py`; usar SEMPRE o Python312 — há
 um 3.9 fantasma na máquina). Na partida, conferir a linha "Integrações:"
 (mostra ON/OFF de X/Ayrshare/Substack/convidados/classic/promo). Config
 nova tem default — basta acrescentar linhas ao config.py do VPS. Vinhetas

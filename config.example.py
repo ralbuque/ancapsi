@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Configuração da TV Ancapsu.
+# Configuração do ANCAPSI (distribuição automática do canal ANCAPSU).
 # Copie este arquivo para "config.py" e preencha os seus dados.
 # O config.py está no .gitignore — a chave da live nunca vai para o repositório.
 
@@ -199,7 +199,7 @@ ARTICLE_MAX_CHARS = 150000   # transcrição enviada (≈ 25.000 palavras)
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto
-# vídeos continuam saindo (cookie expirado). Teste: python loop_live.py alerta
+# vídeos continuam saindo (cookie expirado). Teste: python ancapsi.py alerta
 ALERTS = {
     # E-mail via SMTP. Gmail: ative a verificação em 2 etapas e crie uma
     # "senha de app" (myaccount.google.com/apppasswords) — não é a senha normal.

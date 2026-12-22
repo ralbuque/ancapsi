@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-loop_live.py — Live 24/7 no YouTube com os últimos vídeos do seu canal em loop.
+ancapsi.py — ANCAPSI: distribuição automática do canal ANCAPSU.
+
+Monitora o canal e, para cada vídeo novo: legenda, X, Instagram/TikTok/
+Shorts (Ayrshare), artigo no Substack, resumo do dia; canais convidados,
+classic do dia e replicação de shorts do Palácio Assombrado. A live 24/7
+(módulo original do projeto) é opcional: LIVE_ENABLED no config.
 
 Como funciona:
   1. A cada CHECK_INTERVAL segundos, consulta o canal (yt-dlp) e pega os IDs
@@ -3001,13 +3006,13 @@ def main() -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "alerta":
-        # teste: python loop_live.py alerta  → manda um aviso de teste
+        # teste: python ancapsi.py alerta  → manda um aviso de teste
         notify("TV ANCAPSU: teste de alerta", "Se você recebeu isto, os "
                "avisos de erro estão funcionando.")
         print("enviado (veja e-mail/Telegram)")
         sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "repost":
-        # teste manual da replicação: python loop_live.py repost <id_do_short>
+        # teste manual da replicação: python ancapsi.py repost <id_do_short>
         n = repost_short(sys.argv[2])
         print(f"{n} publicação(ões) ok")
         sys.exit(0 if n else 1)
