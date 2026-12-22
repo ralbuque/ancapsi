@@ -249,6 +249,24 @@ NARRACAO = {
     "pronuncia": {},
 }
 
+# --- Vídeo com o avatar do HeyGen (video.py) ---
+# Usa o áudio da narração. A API tem saldo próprio, separado do plano do site.
+# Chave e saldo: app.heygen.com/developers/api
+# Conferir sem gastar:  python video.py conferir
+# Comparar modelos:     python video.py teste       (10 s em cada um)
+# Fazer o vídeo:        python video.py gerar 1     (1 = roteiro 1 do dia)
+VIDEO = {
+    "api_key": "",
+    "avatar_id": "3c71241e9c1f4b3a9d1470a53e744c1a",
+    "nome": "Sibila Delfos",    # letreiro que aparece na chamada
+    "voz": "feminina",          # qual narração usar
+    # US$ por minuto de avatar: avatar_iii 0,99 | avatar_iv 4,83 (foto 2,31) |
+    # heygen-avatar-6-turbo 3 | heygen-avatar-6 6 | avatar_v 7,20
+    "motor": "avatar_iii",
+    "fracao": 0.35,             # parte do vídeo com ela na tela; 1 = tudo
+    "automatico": False,        # True: gera E PAGA sozinho após a narração
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto

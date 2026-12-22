@@ -101,6 +101,22 @@ lê todo `<data>/*.json`). O `.txt` manda: se existe, é ele que é falado. O
 etapas. As vozes "Default" do ElevenLabs acabam em 31/12/2026: usar vozes da
 biblioteca (exigem plano pago na API) ou clone.
 
+## Vídeo (`video.py`, bloco `VIDEO`)
+
+Terceira etapa do canal de teste: áudio da narração → avatar no HeyGen (API v3)
+→ montagem. O avatar é a parte cara, então a Sibila só aparece no gancho, na
+chamada, no encerramento e nos parágrafos de opinião (o Claude ordena, o
+programa enche até `fracao`; a opinião mais forte entra sempre). Os trechos dela
+vão num áudio só e o vídeo que volta é recortado; o som final é sempre o MP3
+original. Cortes em quadros inteiros, para imagem e som não se afastarem. O
+resto é a manchete com crédito e legendas (.ass; `desfazer_pronuncia` volta a
+grafia normal). `automatico: False` de propósito: o Ricardo aprova o áudio antes
+de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
+o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
+a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
+site → `montar`. As marcações [NA TELA] ainda não são usadas. Falta: imagens e
+envio ao YouTube (marcar como conteúdo sintético).
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para

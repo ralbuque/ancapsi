@@ -352,6 +352,11 @@ def narrar_novo(gerador, arq_md: Path) -> None:
     n.narrar(arq_md.with_suffix(".json"))
     n.mostrar_saldo()
     n.p(f"custo desta narração: ~US$ {n.custo:.2f}")
+    try:                    # próxima etapa; o import fica aqui porque o
+        import video        # video.py importa este módulo
+        video.produzir_novo(gerador, arq_md)
+    except Exception as e:  # noqa: BLE001
+        gerador._log(f"ERRO no vídeo: {type(e).__name__}: {e}")
 
 
 def dica(status: int, corpo: str) -> str:

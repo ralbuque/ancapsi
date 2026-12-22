@@ -75,6 +75,17 @@ Depois de cada roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/au
 - Narrar os roteiros do último dia: `python narracao.py narrar`, com `--voz feminina` para escolher a voz ou `--so-texto` para só ver o texto adaptado.
 - Corrigir uma fala: edite o `.txt` em `audio/` e narre de novo. O que não mudou não é cobrado outra vez.
 
+## Vídeo com o avatar do HeyGen
+
+O `video.py` parte do áudio da narração e entrega o vídeo em `roteiros/AAAA-MM-DD/video/`. A Sibila aparece no gancho, na chamada, nas opiniões e no encerramento; no resto entram a manchete e as legendas. Só os trechos dela são cobrados pelo HeyGen (`fracao`, no bloco `VIDEO` do `config.py`).
+
+A API do HeyGen tem saldo próprio, separado do plano do site. Chave e saldo: app.heygen.com/developers/api. Permissões da chave: assets, videos, avatars e account.
+
+- Conferir chave, saldo e avatar, sem gastar: `python video.py conferir`.
+- Comparar o modelo simples e o realista: `python video.py teste` (10 s em cada um).
+- Fazer o vídeo do roteiro 1 do dia: `python video.py gerar 1`. Se cair no meio, rode de novo: o que já foi pedido não é cobrado outra vez.
+- Usar os créditos do plano do site: `python video.py preparar 1`, suba o `.wav` no HeyGen, salve o vídeo com o nome que o programa mostrar e rode `python video.py montar 1`.
+
 ## Publicação automática no X (opcional)
 
 Com `X_ENABLED = True` no `config.py`, cada vídeo novo processado (já cortado e legendado) é postado no X com o título do vídeo. Requer `python -m pip install tweepy`.
