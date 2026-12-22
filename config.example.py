@@ -259,7 +259,7 @@ NARRACAO = {
 # Fazer o vídeo:        python video.py gerar 1     (1 = roteiro 1 do dia)
 VIDEO = {
     "api_key": "",
-    "avatar_id": "3c71241e9c1f4b3a9d1470a53e744c1a",
+    "avatar_id": "0feed47738ee46bca0b14d70f5ccd63d",
     "nome": "Sibila Delfos",    # letreiro que aparece na chamada
     "voz": "feminina",          # qual narração usar
     # US$ por minuto de avatar: avatar_iii 0,99 | avatar_iv 4,83 (foto 2,31) |

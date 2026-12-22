@@ -126,9 +126,11 @@ o vídeo sair como Short e diferenciar do canal principal): a Sibila ocupa a tel
 toda; nas outras cenas, manchete em cima, imagem na janela `JANELA_L` x
 `JANELA_A` e legenda embaixo. Abaixo de y ~1530 e na borda direita o YouTube
 cobre com título e botões: não pôr nada ali. O pedido ao HeyGen vai com
-`aspect_ratio` 9:16 e `fit` cover; a foto dela é 4:5, e sem isso voltam faixas
+`aspect_ratio` 9:16 e `fit` cover; com a foto 4:5 antiga, sem isso voltavam faixas
 claras em volta. Avatar pago antes, em 16:9, continua valendo: `animar()` aceita
-a chave antiga e a montagem recorta o meio, um pouco menos nítido. O cenário faz parte do visual ("look") do avatar: para mudar o fundo, troca-se o
+a chave antiga e a montagem recorta o meio, um pouco menos nítido. Desde 22/12/2026 usamos o visual "Sibila Delfos in the office" (`0feed477…`,
+1536x2752), o mesmo do vídeo do frigorífico; o anterior (`3c71241e…`, 4:5) tem
+fundo cinza liso. O cenário faz parte do visual ("look") do avatar: para mudar o fundo, troca-se o
 `avatar_id` por outro visual do mesmo grupo (`video.py visuais` lista os IDs e
 baixa as fotos; `teste --avatar ID` experimenta). Não usamos `background` nem
 `remove_background`: recorte de cabelo solto deixa halo, e a documentação não
