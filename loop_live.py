@@ -2217,10 +2217,10 @@ def watcher() -> None:
                 prune_old(playable[:MAX_VIDEOS + PRUNE_MARGIN])
                 backfill_titles(ids)
                 detect_guests()
+                detect_classic()   # convidados e classic também vão p/ X/Substack
                 detect_digest()
                 if LIVE_ENABLED:
-                    detect_classic()   # "Classic do dia" e shorts do promo
-                    detect_shorts()    # só existem para a programação da live
+                    detect_shorts()    # shorts do promo só existem p/ a live
                     sync_playlist(ids)  # cobre remoções e recupera atualizações perdidas
         except Exception as e:
             log(f"ERRO inesperado no monitor: {e}")

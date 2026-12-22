@@ -12,7 +12,8 @@ STREAM_KEY = "xxxx-xxxx-xxxx-xxxx-xxxx"
 # Desligar a transmissão (live 24/7) mantendo todo o resto: detecção de vídeos
 # novos, X, Instagram/TikTok/Facebook (Ayrshare), Substack, replicação de
 # shorts, convidados. Com False, STREAM_KEY pode ficar vazio; nada de vídeo
-# antigo é baixado para "encher o ciclo"; classic e promo ficam parados.
+# antigo é baixado para "encher o ciclo"; o promo fica parado. Convidados e
+# classic do dia continuam (eles também postam no X/Substack).
 LIVE_ENABLED = True
 
 # --- Opcionais (valores padrão mostrados; apague o que não quiser mudar) ---
