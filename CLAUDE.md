@@ -182,6 +182,26 @@ autorização de projeto "External" em teste vence em 7 dias. Token em
 `youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
 ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
 
+## Redes da Sibila (`redes.py`, bloco `REDES`)
+
+Instagram, TikTok e X pela Ayrshare, num perfil só do ANCAPSI (escolha do
+Ricardo, 22/12/2026). O aval dele é tornar o vídeo público no YouTube: o watcher
+chama `detect_redes()` a cada ciclo, em thread própria, que lê a situação com a
+autorização do `envio.py`. Só valem vídeos enviados depois de ligar
+(`roteiros/redes_inicio.json`) e há menos de 7 dias. NUNCA chamar a Ayrshare sem
+`Profile-Key` aqui: ela cairia no perfil principal. `conferir_contas()` recusa
+chave vazia ou igual à do canal principal, @ diferente do de `contas` e @ igual
+ao do perfil principal; rede ainda não ligada só é pulada. Não reaproveita `ayrshare_post()` de propósito: aquela
+função cai no perfil principal quando falta a chave. Uma chamada por rede;
+`<base>--redes.json` grava "enviando" ANTES do pedido, e resposta perdida não é
+repetida sozinha (só com `--de-novo`). Vai com `isAIGenerated` nas três redes; o
+rótulo não pode ser posto depois. Créditos das fotos entram no texto do
+Instagram e do TikTok; no X vai só o título (o crédito já aparece na tela).
+Limites conferidos em 12/2026: Instagram 15 min, TikTok 10 min, X 2min20s sem
+Premium (com Premium e plano Business da Ayrshare, `longVideo`; ele vai assinar). Desde 31/03/2026 a Ayrshare exige um app próprio para o X, OAuth 2.0
+(um por conta Ayrshare). Segundo a Ayrshare, o X desliga o OAuth 1.0a em
+31/03/2027: isso atinge também o canal principal, que posta com tweepy OAuth 1.0a.
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para

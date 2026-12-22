@@ -1,0 +1,520 @@
+# -*- coding: utf-8 -*-
+"""Publicação dos vídeos da Sibila no Instagram, no TikTok e no X (Ayrshare).
+
+Vem depois do envio.py. O vídeo só sai com o aval do Ricardo, de um jeito ou
+de outro:
+  - REDES["automatico"] = True (padrão): tornar o vídeo público no YouTube é
+    o aval, e o programa em execução publica nas redes em alguns minutos;
+  - com False, só sai com o comando "publicar".
+
+Travas contra publicar nas redes do canal principal, conferidas antes de todo
+envio: sem a chave do perfil do ANCAPSI, nada sai (a Ayrshare usaria o perfil
+principal); a conta ligada em cada rede tem de ser a de REDES["contas"]; e
+ela não pode ser a mesma do perfil do canal principal. Rede ainda não ligada
+é pulada, sem impedir as outras.
+
+Saída: roteiros/AAAA-MM-DD/video/<roteiro>--<voz>--redes.json, com a situação
+em cada rede. "enviando" é gravado ANTES do pedido: se a resposta se perder,
+o programa não repete sozinho, para não publicar duas vezes.
+
+Comandos (sem número, valem para todos os roteiros do último dia):
+  python redes.py conferir      mostra as contas ligadas; não publica nada
+  python redes.py preparar 1    mostra os textos, sem publicar
+  python redes.py publicar 1    publica; o que já saiu não repete
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import envio
+import roteiros
+import video
+
+API = "https://api.ayrshare.com/api"
+TRAVA_FILE = roteiros.SAIDA_DIR / "redes.lock"
+INICIO_FILE = roteiros.SAIDA_DIR / "redes_inicio.json"
+NOMES = {"instagram": "Instagram", "tiktok": "TikTok", "x": "X"}
+NA_AYRSHARE = {"instagram": "instagram", "tiktok": "tiktok", "x": "twitter"}
+OPCOES = {"instagram": "instagramOptions", "tiktok": "tikTokOptions",
+          "x": "twitterOptions"}
+# segundos aceitos por cada rede; no X, sem Premium são 140
+MAXIMO = {"instagram": 900, "tiktok": 600, "x": 4 * 3600}
+MAXIMO_X_COMUM = 140
+LETRAS = {"instagram": 2200, "tiktok": 2200, "x": 280}
+VALIDADE = 7 * 86400            # vídeo mais antigo que isso não sai sozinho
+ESPERA_TIKTOK = 5 * 60
+
+PADROES = {
+    "api_key": "",              # vazio = AYRSHARE_API_KEY
+    "profile_key": "",          # perfil do ANCAPSI; vazio = desligado
+    # @ do ANCAPSI em cada rede; rede sem @ fica de fora
+    "contas": {"instagram": "", "tiktok": "", "x": ""},
+    "automatico": True,         # ficar público no YouTube é o aval
+    "x_premium": True,          # False: acima de 2min20s não vai ao X
+    "x_client_id": "",          # app do X, exigido pela Ayrshare
+    "x_client_secret": "",
+    "hashtags": ["#noticias", "#politica", "#economia", "#libertarianismo",
+                 "#ancapsi"],   # o Instagram aceita até 5
+}
+
+
+class ErroRedes(Exception):
+    pass
+
+
+class RespostaPerdida(Exception):
+    """O pedido pode ter sido atendido; repetir poderia duplicar o post."""
+
+
+def configuracao() -> dict:
+    import config
+    dele = getattr(config, "REDES", None) or {}
+    cfg = {**PADROES, **dele}
+    cfg["contas"] = {**PADROES["contas"], **(dele.get("contas") or {})}
+    cfg["api_key"] = cfg["api_key"] or getattr(config, "AYRSHARE_API_KEY", "")
+    # só para comparar: nada é publicado com estas
+    cfg["principal_api_key"] = getattr(config, "AYRSHARE_API_KEY", "")
+    cfg["principal_profile_key"] = getattr(config, "AYRSHARE_PROFILE_KEY", "")
+    return cfg
+
+
+def arroba(nome) -> str:
+    return str(nome or "").strip().lower().lstrip("@")
+
+
+class Publicador:
+    def __init__(self, cfg: dict, gerador):
+        self.cfg, self.g = cfg, gerador
+        self._faltam = None     # {rede: motivo}, depois de conferir
+
+    def p(self, msg: str) -> None:
+        for linha in str(msg).splitlines() or [""]:
+            self.g._log(f"[redes] {linha}")
+
+    def redes(self) -> list:
+        return [r for r in NOMES if arroba(self.cfg["contas"].get(r))]
+
+    # ------------------------------ AYRSHARE ---------------------------
+
+    def cabecalho(self) -> dict:
+        # nunca montar sem o perfil: a Ayrshare cairia no perfil principal
+        perfil = str(self.cfg["profile_key"] or "").strip()
+        if not perfil:
+            raise ErroRedes("falta REDES[\"profile_key\"] no config.py: sem a "
+                            "chave do perfil do ANCAPSI, nada é publicado")
+        if perfil == str(self.cfg.get("principal_profile_key") or "").strip():
+            raise ErroRedes("REDES[\"profile_key\"] é a chave do canal "
+                            "principal; use a do perfil do ANCAPSI")
+        if not self.cfg["api_key"]:
+            raise ErroRedes("falta AYRSHARE_API_KEY no config.py")
+        return {"Authorization": f"Bearer {self.cfg['api_key']}",
+                "Profile-Key": perfil}
+
+    def _ler(self, url: str, cab: dict, **kw) -> dict:
+        """GET, que pode ser repetido sem risco."""
+        import requests
+        for tentativa in (1, 2, 3):
+            try:
+                r = requests.get(url, headers=cab, timeout=60, **kw)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                falha = f"sem conexão ({type(e).__name__})"
+            else:
+                if r.ok:
+                    return r.json()
+                falha = f"HTTP {r.status_code}: {r.text[:300]}"
+                if r.status_code < 500 and r.status_code != 429:
+                    break
+            if tentativa < 3:
+                time.sleep(10 * tentativa)
+        raise ErroRedes(f"Ayrshare: {falha}")
+
+    def _contas(self, cab: dict) -> dict:
+        achadas = {}
+        for c in self._ler(f"{API}/user", cab).get("displayNames") or []:
+            for rede, nome in NA_AYRSHARE.items():
+                if c.get("platform") == nome:
+                    achadas[rede] = arroba(c.get("username"))
+        return achadas
+
+    def conferir_contas(self) -> dict:
+        """Trava contra publicar nas redes do canal principal. Conta errada
+        em qualquer rede impede tudo; devolve as redes ainda não ligadas."""
+        if self._faltam is not None:
+            return self._faltam
+        cab = self.cabecalho()
+        dele = self._contas(cab)
+        principal = {}
+        if self.cfg.get("principal_api_key"):
+            cp = {"Authorization": f"Bearer {self.cfg['principal_api_key']}"}
+            if self.cfg.get("principal_profile_key"):
+                cp["Profile-Key"] = self.cfg["principal_profile_key"]
+            principal = self._contas(cp)
+        faltam = {}
+        for rede in self.redes():
+            certo, ligado = arroba(self.cfg["contas"][rede]), dele.get(rede)
+            if not ligado:
+                faltam[rede] = "conta não ligada no perfil da Ayrshare"
+                self.p(f"  {NOMES[rede]}: {faltam[rede]}")
+                continue
+            if ligado != certo:
+                raise ErroRedes(f"no {NOMES[rede]}, o perfil da Ayrshare está "
+                                f"ligado a @{ligado}, e não a @{certo}")
+            if ligado == principal.get(rede):
+                raise ErroRedes(f"@{ligado} no {NOMES[rede]} é a conta do "
+                                "canal principal")
+            self.p(f"  {NOMES[rede]}: @{ligado}")
+        if ("x" in self.redes() and "x" not in faltam
+                and not (self.cfg["x_client_id"]
+                         and self.cfg["x_client_secret"])):
+            faltam["x"] = "falta x_client_id ou x_client_secret no config.py"
+            self.p(f"  X: {faltam['x']}")
+        self._faltam = faltam
+        return faltam
+
+    def subir(self, arq: Path, tipo: str) -> str:
+        """Põe o arquivo na Ayrshare e devolve o endereço dele."""
+        import requests
+        r = self._ler(f"{API}/media/uploadUrl", self.cabecalho(),
+                      params={"contentType": tipo, "fileName": arq.name})
+        with arq.open("rb") as f:
+            r2 = requests.put(r["uploadUrl"], data=f, timeout=3600,
+                              headers={"Content-Type": tipo})
+        if not r2.ok:
+            raise ErroRedes(f"o envio de {arq.name} falhou: HTTP "
+                            f"{r2.status_code}")
+        return r["accessUrl"]
+
+    # ------------------------------- TEXTOS ----------------------------
+
+    def planejar(self, arq: Path) -> dict:
+        voz = roteiros.slug(video.configuracao()["voz"])
+        base, pasta = f"{arq.stem}--{voz}", arq.parent / "video"
+        plano = {"base": base, "pasta": pasta, "mp4": pasta / f"{base}.mp4",
+                 "capa": pasta / f"{base}--capa.jpg",
+                 "arq": pasta / f"{base}--redes.json",
+                 "rot": json.loads(arq.read_text(encoding="utf-8"))}
+        if not plano["mp4"].exists():
+            raise ErroRedes(f"falta o vídeo {plano['mp4'].name}")
+        yt = pasta / f"{base}--youtube.json"
+        plano["yt"] = (json.loads(yt.read_text(encoding="utf-8"))
+                       if yt.exists() else {})
+        plano["est"] = {}
+        if plano["arq"].exists():
+            try:                # ilegível: parar, para não publicar em dobro
+                plano["est"] = json.loads(
+                    plano["arq"].read_text(encoding="utf-8"))
+            except ValueError:
+                raise ErroRedes(f"{plano['arq'].name} está ilegível; corrija, "
+                                "ou apague se nada foi publicado")
+        plano["est"].setdefault("redes", {})
+        return plano
+
+    def texto(self, plano: dict, rede: str) -> str:
+        titulo = (plano.get("titulo") or plano["yt"].get("titulo")
+                  or envio.sem_sinais(plano["rot"]["titulo"]))
+        limite = LETRAS[rede]
+        if rede == "x":         # sem link: post com link custa bem mais
+            return envio.encurtar(titulo, limite)
+        # a licença das fotos exige o crédito
+        creditos = envio.Enviador.creditos(None, plano)
+        aviso = envio.configuracao()["aviso_ia"]
+        fim = "\n\n".join(b for b in (
+            "Imagens:\n" + "\n".join(creditos) if creditos else "", aviso,
+            " ".join(self.cfg["hashtags"][:5])) if b)
+        if len(titulo) + 2 + len(fim) > limite:
+            raise ErroRedes(f"os créditos das imagens não cabem no texto do "
+                            f"{NOMES[rede]}")
+        return f"{titulo}\n\n{fim}"
+
+    # ------------------------------ PUBLICAR ---------------------------
+
+    def _corpo(self, plano: dict, rede: str, url: str, capa: str,
+               dura: float) -> dict:
+        op = {"isAIGenerated": True}
+        if capa:
+            op["thumbNail"] = capa
+        if rede == "instagram":
+            op["shareReelsFeed"] = True
+        elif rede == "tiktok":
+            op["visibility"] = "public"
+        elif dura > MAXIMO_X_COMUM:
+            op["longVideo"] = True
+        return {"post": self.texto(plano, rede),
+                "platforms": [NA_AYRSHARE[rede]], "mediaUrls": [url],
+                "isVideo": True, OPCOES[rede]: op}
+
+    def _postar(self, rede: str, corpo: dict) -> dict:
+        import requests
+        cab = self.cabecalho()
+        if rede == "x":
+            cab.update({"X-Twitter-OAuth2-Client-Id": self.cfg["x_client_id"],
+                        "X-Twitter-OAuth2-Client-Secret":
+                            self.cfg["x_client_secret"]})
+        try:                    # sem repetição automática, de propósito
+            r = requests.post(f"{API}/post", json=corpo, headers=cab,
+                              timeout=600)
+        except requests.RequestException as e:
+            raise RespostaPerdida(type(e).__name__)
+        try:
+            j = r.json()
+        except ValueError:
+            j = None
+        if not isinstance(j, dict):
+            raise RespostaPerdida(f"HTTP {r.status_code}, resposta ilegível")
+        posts = [x for x in j.get("postIds") or []
+                 if x.get("platform") == NA_AYRSHARE[rede]
+                 and x.get("status") == "success"]
+        if posts:
+            return {"ayrshare_id": j.get("id"), "id": posts[0].get("id"),
+                    "url": posts[0].get("postUrl") or ""}
+        erros = j.get("errors") or []
+        if erros or j.get("status") == "error":
+            raise ErroRedes("; ".join(str(e.get("message", e)) if
+                                      isinstance(e, dict) else str(e)
+                                      for e in erros)[:400]
+                            or str(j.get("message") or j)[:400])
+        raise RespostaPerdida(f"HTTP {r.status_code}, resposta inesperada")
+
+    def _acompanhar(self, feito: dict) -> None:
+        """O TikTok responde antes de terminar; espera o resultado."""
+        inicio = time.time()
+        while feito.get("id") == "pending":
+            if time.time() - inicio > ESPERA_TIKTOK:
+                self.p("  o TikTok ainda está processando; confira no "
+                       "aplicativo")
+                return
+            time.sleep(30)
+            try:
+                j = self._ler(f"{API}/post/{feito['ayrshare_id']}",
+                              self.cabecalho())
+            except ErroRedes as e:
+                self.p(f"  não consegui acompanhar o TikTok: {e}")
+                return
+            for x in j.get("postIds") or []:
+                if x.get("platform") == "tiktok":
+                    feito.update(id=x.get("id"), url=x.get("postUrl") or "")
+        if feito.get("id") == "failed":
+            raise ErroRedes("o TikTok recusou o vídeo ao processar")
+
+    def pendentes(self, plano: dict, de_novo: bool = False) -> list:
+        """Redes em que o vídeo ainda não foi tentado; com de_novo, também as
+        que não saíram. Publicado nunca repete."""
+        est = plano["est"]["redes"]
+        return [r for r in self.redes() if r not in est or
+                (de_novo and est[r]["situacao"] != "publicado")]
+
+    def publicar(self, plano: dict, de_novo: bool = False) -> bool:
+        if not self.redes():
+            raise ErroRedes("preencha REDES[\"contas\"] no config.py com o @ "
+                            "do ANCAPSI em cada rede")
+        est = plano["est"]["redes"]
+        fazer = self.pendentes(plano, de_novo)
+        for rede in self.redes():
+            if rede not in fazer:
+                e = est[rede]
+                self.p(f"  {NOMES[rede]}: {e['situacao']} "
+                       f"{e.get('url') or e.get('motivo') or ''}".rstrip())
+        if not fazer:
+            return all(est[r]["situacao"] in ("publicado", "pulado")
+                       for r in self.redes())
+        faltam = self.conferir_contas()
+        dura = video.segundos(plano["mp4"])
+        limites = dict(MAXIMO)
+        if not self.cfg["x_premium"]:
+            limites["x"] = MAXIMO_X_COMUM
+        for rede in list(fazer):
+            motivo = faltam.get(rede)
+            if not motivo and dura > limites[rede]:
+                motivo = (f"o vídeo tem {dura:.0f}s e o limite é de "
+                          f"{limites[rede]}s")
+            if motivo:
+                est[rede] = {"situacao": "pulado", "motivo": motivo}
+                self.p(f"  {NOMES[rede]}: pulado, {est[rede]['motivo']}")
+                fazer.remove(rede)
+        envio.gravar(plano)
+        if fazer:
+            for rede in fazer:  # erro de texto aparece antes de subir
+                self.texto(plano, rede)
+            self.p(f"  subindo {plano['mp4'].name}, "
+                   f"{plano['mp4'].stat().st_size / 1048576:.0f} MB")
+            url = self.subir(plano["mp4"], "video/mp4")
+            capa = self._subir_capa(plano)
+        for rede in fazer:
+            est[rede] = {"situacao": "enviando"}
+            envio.gravar(plano)     # daqui em diante, cair não duplica
+            try:
+                feito = self._postar(rede, self._corpo(plano, rede, url, capa,
+                                                       dura))
+                est[rede] = {"situacao": "publicado", **feito,
+                             "em": time.strftime("%Y-%m-%d %H:%M")}
+                envio.gravar(plano)
+                self._acompanhar(est[rede])
+                self.p(f"  {NOMES[rede]}: PUBLICADO {est[rede]['url']}")
+            except ErroRedes as e:
+                est[rede] = {"situacao": "falhou", "motivo": str(e)}
+                self.g._log(f"ERRO nas redes: {NOMES[rede]}: {e}")
+            except RespostaPerdida as e:
+                est[rede]["motivo"] = f"sem resposta ({e})"
+                self.g._log(f"ERRO nas redes: {NOMES[rede]} não confirmou a "
+                            f"publicação ({e}). Veja na conta se o vídeo saiu "
+                            "antes de repetir com --de-novo")
+            envio.gravar(plano)
+        self._avisar(plano, fazer)
+        return all(est[r]["situacao"] in ("publicado", "pulado")
+                   for r in self.redes())
+
+    def _subir_capa(self, plano: dict) -> str:
+        """Sem capa, a rede usa o primeiro quadro: não impede o vídeo."""
+        capa = plano["capa"]
+        try:
+            # o Instagram só aceita JPEG, e a capa pode ter sido trocada
+            if capa.read_bytes()[:2] != b"\xff\xd8":
+                raise ErroRedes("não é JPEG")
+            return self.subir(capa, "image/jpeg")
+        except Exception as e:      # noqa: BLE001
+            self.p(f"  AVISO: sem a capa ({e})")
+            return ""
+
+    def _avisar(self, plano: dict, fazer: list) -> None:
+        linhas = []
+        for rede in fazer:
+            e = plano["est"]["redes"][rede]
+            linhas.append(f"{NOMES[rede]}: {e['situacao']} "
+                          f"{e.get('url') or e.get('motivo') or ''}".rstrip())
+        if linhas:
+            titulo = plano["yt"].get("titulo") or plano["rot"]["titulo"]
+            self.g._notify(f"Sibila nas redes: {titulo[:80]}",
+                           "\n".join(linhas))
+
+    # ----------------------------- EXECUÇÃO ----------------------------
+
+    def produzir(self, arq: Path, acao: str, de_novo: bool = False) -> bool:
+        """acao: preparar ou publicar. Nunca levanta exceção."""
+        try:
+            self.p("-" * 60)
+            self.p(f"REDES: {arq.stem}")
+            plano = self.planejar(arq)
+            if acao == "publicar":
+                return self.publicar(plano, de_novo)
+            for rede in self.redes() or list(NOMES):
+                self.p(f"  --- {NOMES[rede]}")
+                self.p(self.texto(plano, rede))
+            return True
+        except Exception as e:      # noqa: BLE001 — não pode afetar o resto
+            self.g._log(f"ERRO nas redes: {arq.stem}: "
+                        + (str(e) if isinstance(e, (
+                            ErroRedes, envio.ErroEnvio, video.ErroVideo))
+                           else f"{type(e).__name__}: {e}"))
+            return False
+
+    def aprovados(self) -> list:
+        """Vídeos que o Ricardo tornou públicos no YouTube e ainda não foram
+        às redes. Devolve [(roteiro, título atual no YouTube)]."""
+        # o que já estava no canal quando isto foi ligado não sai sozinho
+        try:
+            inicio = json.loads(INICIO_FILE.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            inicio = {"desde": time.strftime("%Y-%m-%d %H:%M")}
+            INICIO_FILE.write_text(json.dumps(inicio), encoding="utf-8")
+        velho = time.strftime("%Y-%m-%d %H:%M",
+                              time.localtime(time.time() - VALIDADE))
+        desde, espera = max(inicio["desde"], velho), {}
+        for arq in roteiros.SAIDA_DIR.glob("*/*.json"):
+            if arq.parent.name < velho[:10]:
+                continue
+            try:
+                plano = self.planejar(arq)
+            except ErroRedes:
+                continue        # ainda sem vídeo
+            yt = plano["yt"]
+            if (yt.get("video_id") and yt.get("enviado_em", "") >= desde
+                    and self.pendentes(plano)):
+                espera[yt["video_id"]] = arq
+        if not espera:
+            return []
+        e = envio.Enviador(envio.configuracao(), self.g)
+        itens = e.api("GET", f"{envio.API}/videos", params={
+            "part": "snippet,status", "id": ",".join(list(espera)[:50])}
+            ).json().get("items") or []
+        return [(espera[i["id"]], i["snippet"]["title"]) for i in itens
+                if i["status"].get("privacyStatus") == "public"]
+
+
+# ------------------------------- FUNÇÕES -------------------------------
+
+def ligado(cfg: dict) -> bool:
+    return bool(cfg["automatico"] and cfg["profile_key"])
+
+
+def verificar(gerador) -> None:
+    """Chamado de tempos em tempos pelo ancapsi.py."""
+    cfg = configuracao()
+    if not ligado(cfg):
+        INICIO_FILE.unlink(missing_ok=True)     # ao religar, conta de novo
+        return
+    roteiros.SAIDA_DIR.mkdir(exist_ok=True)
+    pub = Publicador(cfg, gerador)
+    with roteiros.trava(TRAVA_FILE) as livre:
+        if not livre:
+            return
+        for arq, titulo in pub.aprovados():
+            pub.p("-" * 60)
+            pub.p(f"REDES: {arq.stem} ficou público no YouTube")
+            plano = pub.planejar(arq)
+            plano["titulo"] = titulo    # pode ter sido mudado no Studio
+            pub.publicar(plano)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="Vídeos da Sibila no Instagram, TikTok e X",
+        epilog="Sem número, vale para todos os roteiros do último dia.")
+    sub = ap.add_subparsers(dest="acao", required=True)
+    sub.add_parser("conferir", help="mostra as contas; não publica nada")
+    for nome, ajuda in (("preparar", "mostra os textos, sem publicar"),
+                        ("publicar", "publica nas redes")):
+        s = sub.add_parser(nome, help=ajuda)
+        s.add_argument("roteiros", nargs="*",
+                       help="número do roteiro no último dia, ou caminho")
+        if nome == "publicar":
+            s.add_argument("--de-novo", action="store_true",
+                           help="repete nas redes em que não saiu")
+    args = ap.parse_args()
+
+    import ancapsi              # log, avisos e chaves do programa principal
+    g = roteiros.Gerador(ancapsi.ROTEIROS, ancapsi.ANTHROPIC_API_KEY,
+                         ancapsi.log, ancapsi.notify, ancapsi.CLOCK_UTC_OFFSET)
+    pub = Publicador(configuracao(), g)
+    try:
+        if args.acao == "conferir":
+            if not pub.redes():
+                raise ErroRedes("preencha REDES[\"contas\"] no config.py")
+            faltam = pub.conferir_contas()
+            pub.p("Conferido. Nada foi publicado."
+                  + (f" Ficam de fora: {', '.join(NOMES[r] for r in faltam)}"
+                     if faltam else " Tudo certo."))
+            return 0
+        arqs = video.achar_roteiros(args.roteiros)
+        if not arqs:
+            pub.p("Nenhum roteiro em roteiros/.")
+            return 1
+        with roteiros.trava(TRAVA_FILE) as livre:
+            if not livre:
+                pub.p("O programa está publicando agora; tente depois.")
+                return 1
+            feitos = sum(pub.produzir(x, args.acao,
+                                      getattr(args, "de_novo", False))
+                         for x in arqs)
+        pub.p(f"FIM | {feitos} de {len(arqs)}")
+        return 0 if feitos == len(arqs) else 1
+    except (ErroRedes, video.ErroVideo) as x:
+        pub.p(f"FALHOU: {x}")
+        return 1
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    sys.exit(main())
