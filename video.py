@@ -90,7 +90,8 @@ class Produtor:
         self.cfg = {**PADROES, **(cfg or {})}
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self.custo = 0.0
-        self.img = imagens.Buscador(imagens.configuracao(), gerador)
+        self.img = imagens.Buscador(imagens.configuracao(), gerador,
+                                    (L, A))
         self._look = None
 
     def p(self, msg: str) -> None:

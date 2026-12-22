@@ -99,9 +99,10 @@ def configuracao() -> dict:
 
 
 class Buscador:
-    def __init__(self, cfg: dict, gerador):
+    def __init__(self, cfg: dict, gerador, tela: tuple = (1920, 1080)):
         self.cfg = {**PADROES, **(cfg or {})}
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
+        self.tela = tela        # largura e altura do vídeo
         self.custo = 0.0        # só o Gemini; o Claude soma no gerador
         self._ficha = None      # acesso ao Openverse e quando vence
 
@@ -642,6 +643,7 @@ class Buscador:
             self.p(f"    AVISO: sem cartão de {site}: página sem título")
             return None
         jornal = jornal or site
+        larg, alt = (int(x / 1.5) for x in self.tela)   # a foto sai em 1,5x
         self.p(f"  cartão: {jornal}: {titulo}")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             arq = Path(tmp) / "cartao.html"
@@ -651,7 +653,7 @@ class Buscador:
                 corpo=60 if len(titulo) <= 70 else 50 if len(titulo) <= 110
                 else 42), encoding="utf-8")
             dados, amostra = self._fotografar(navegador, arq.as_uri(),
-                                              "1280,720")
+                                              f"{larg},{alt}")
         if not dados:
             return None
         return {"tipo": "cartão", "id": f"cartao {url}", "dados": dados,
@@ -848,8 +850,9 @@ def achar_navegador(escolhido: str = "") -> str:
 
 # as cores e a margem de baixo combinam com a manchete e a legenda do video.py
 CARTAO = """<!doctype html><meta charset="utf-8"><style>
-body{{margin:0;height:720px;background:#10151F;font-family:Georgia,serif}}
-div{{position:absolute;left:110px;right:110px;top:90px;height:390px;
+body{{margin:0;height:100vh;background:#10151F;font-family:Georgia,serif}}
+div{{position:absolute;left:8.6vw;right:8.6vw;top:12.5vh;
+min-height:388px;max-height:54vh;
 box-sizing:border-box;background:#fff;border-top:10px solid #FFD700;
 padding:34px 48px;overflow:hidden}}
 b{{font:bold 28px Arial,sans-serif;color:#10151F}}
