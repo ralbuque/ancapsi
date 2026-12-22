@@ -6,7 +6,8 @@ Parte do áudio que o narracao.py já gerou. Para cada roteiro:
      completar a "fracao" do vídeo, os parágrafos de opinião (o Claude aponta);
   2. junta só esses trechos em um áudio e manda para o HeyGen animar. É a
      parte cara, por isso o resto do vídeo não passa por lá;
-  3. monta o vídeo: ela nesses trechos, a manchete no resto, e legendas.
+  3. monta o vídeo: ela nesses trechos, imagens no resto (imagens.py), ou a
+     manchete onde não houver imagem, e legendas.
 
 Saída em roteiros/AAAA-MM-DD/video/:
   <roteiro>--<voz>--heygen.wav   áudio que ela fala
@@ -23,6 +24,7 @@ Comandos (sem número, valem para todos os roteiros do último dia):
   python video.py preparar 1     só o áudio para o HeyGen (roteiro 1)
   python video.py gerar 1        faz tudo; o que já foi pago não repete
   python video.py montar 1       só a montagem, com o avatar que já existe
+  python video.py imagens 1      só as imagens; com --refazer, escolhe outras
 """
 import argparse
 import hashlib
@@ -35,6 +37,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+import imagens
 import narracao
 import roteiros
 
@@ -68,6 +71,9 @@ ANTECIPA = 0.1                  # corta um pouco antes de a frase começar
 CARTAO_MINIMO = 3.0             # manchete mais curta que isso vira avatar
 ESPERA_MAXIMA = 60 * 60         # segundos aguardando o HeyGen
 LIMITE_AUDIO = 32 * 1024 * 1024
+# a imagem é um pouco maior que a tela e desliza 1 ponto a cada 2 quadros:
+# passo constante, para o movimento não tremer
+SOBRA_L, SOBRA_A = 2080, 1170
 
 
 class ErroVideo(Exception):
@@ -84,6 +90,7 @@ class Produtor:
         self.cfg = {**PADROES, **(cfg or {})}
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self.custo = 0.0
+        self.img = imagens.Buscador(imagens.configuracao(), gerador)
         self._look = None
 
     def p(self, msg: str) -> None:
@@ -222,6 +229,7 @@ class Produtor:
                  "avatar": pasta / f"{base}--avatar.mp4",
                  "final": pasta / f"{base}.mp4",
                  "palavras": nar["palavras"],
+                 "na_tela": nar.get("na_tela"),
                  "rot": json.loads(arq.read_text(encoding="utf-8"))}
         chave = sha(nar["chave"], self.cfg["fracao"])
         try:
@@ -380,11 +388,30 @@ class Produtor:
         if abs(veio - esperado) > 1.5:
             raise ErroVideo(f"{mp4.name} tem {veio:.1f}s, mas o áudio enviado "
                             f"tem {esperado:.1f}s: é de outro roteiro?")
-        ass = plano["pasta"] / f"{plano['base']}.ass"
-        ass.write_text(self._legendas(plano), encoding="utf-8")
+        cenas = self.img.obter(plano)
+        for c in cenas:
+            c["medidas"] = medidas(c["arquivo"]) if c["arquivo"] else None
+            if c["arquivo"] and not c["medidas"]:
+                self.p(f"  AVISO: {c['arquivo']} não abre; fica a manchete")
+                c["arquivo"] = None
+        try:
+            self._renderizar(plano, cenas)
+        except Exception as e:      # noqa: BLE001 — tenta sem as imagens
+            if not any(c["arquivo"] for c in cenas):
+                raise
+            self.g._log(f"ERRO nas imagens: a montagem falhou com elas ({e}); "
+                        "montando só com a manchete")
+            self._renderizar(plano, [{**c, "arquivo": None} for c in cenas])
 
-        trechos = est["trechos"]
-        dela = sum(t["avatar"] for t in trechos)
+    def _renderizar(self, plano: dict, cenas: list) -> None:
+        est, mp4 = plano["est"], plano["avatar"]
+        ass = plano["pasta"] / f"{plano['base']}.ass"
+        ass.write_text(self._legendas(plano, cenas), encoding="utf-8")
+
+        trechos = sorted([t for t in est["trechos"] if t["avatar"]] + cenas,
+                         key=lambda t: t["ini"])
+        dela = sum(t.get("avatar", False) for t in trechos)
+        arquivos = []
         # tpad: se o HeyGen devolver alguns quadros a menos, repete o último
         fc = (f"[0:v]fps={FPS},scale={L}:{A}:force_original_aspect_ratio="
               f"increase,crop={L}:{A},setsar=1,format=yuv420p,"
@@ -393,10 +420,13 @@ class Produtor:
         pos = k = 0
         for n, t in enumerate(trechos):
             quadros = t["fim"] - t["ini"]
-            if t["avatar"]:
+            if t.get("avatar"):
                 fc += (f";[i{k}]trim=start_frame={pos}:end_frame="
                        f"{pos + quadros},setpts=PTS-STARTPTS[s{n}]")
                 pos, k = pos + quadros, k + 1
+            elif t["arquivo"]:
+                arquivos.append(t["arquivo"])
+                fc += ";" + filtro_imagem(t, len(arquivos) + 1, quadros, n)
             else:
                 fc += (f";color=c=0x10151F:s={L}x{A}:r={FPS},format=yuv420p,"
                        f"trim=end_frame={quadros}[s{n}]")
@@ -405,7 +435,8 @@ class Produtor:
         self.p("  montando ...")
         inicio = time.time()
         parte = plano["pasta"] / "montando.mp4"
-        ffmpeg(["-i", mp4.name, "-i", str(plano["mp3"]),
+        ffmpeg(["-i", mp4.name, "-i", str(plano["mp3"])]
+               + [x for a in arquivos for x in ("-i", a)] + [
                 "-filter_complex", fc, "-map", "[v]", "-map", "1:a",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                 "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
@@ -417,7 +448,7 @@ class Produtor:
                f"{plano['final'].stat().st_size / 1048576:.0f} MB | "
                f"montado em {time.time() - inicio:.0f}s")
 
-    def _legendas(self, plano: dict) -> str:
+    def _legendas(self, plano: dict, cenas: list) -> str:
         """Arquivo .ass com as legendas, a manchete e o nome dela."""
         est, rot = plano["est"], plano["rot"]
         fim = est["trechos"][-1]["fim"]
@@ -433,8 +464,13 @@ class Produtor:
         site = (urlparse(pauta["url"]).hostname or "").removeprefix("www.")
         data = "/".join(reversed((pauta.get("data") or "").split("-")))
         credito = " | ".join(x for x in (site, data) if x)
-        for t in est["trechos"]:
-            if t["avatar"]:
+        for t in cenas:
+            if t["arquivo"]:
+                # faixa escura atrás da legenda, e o crédito no alto
+                evento(t["ini"], t["fim"], "Sombra", r"{\pos(0,850)\p1}"
+                       r"m 0 0 l 1920 0 1920 230 0 230{\p0}", 0)
+                if t["credito"]:
+                    evento(t["ini"], t["fim"], "Fonte", limpo(t["credito"]))
                 continue
             evento(t["ini"], t["fim"], "Faixa",
                    r"{\pos(0,0)\p1}m 0 0 l 1920 0 1920 14 0 14{\p0}", 0)
@@ -451,18 +487,20 @@ class Produtor:
             evento(a, b, "Nome", r"{\fad(250,250)\pos(125,695)}"
                    + limpo(self.cfg["nome"]) + r"\N{\fs38\b0}"
                    + limpo(self.cfg["canal"]))
-        for ini, ate, texto in legendar(plano["palavras"], pron,
-                                        est["cortes"]):
-            na_tela = any(t["avatar"] and t["ini"] <= ini < t["fim"]
-                          for t in est["trechos"])
-            evento(ini, ate, "Legenda" if na_tela else "Fala", limpo(texto))
+        cortes = sorted({*est["cortes"], *(c["ini"] for c in cenas)})
+        for ini, ate, texto in legendar(plano["palavras"], pron, cortes):
+            cartao = any(not c["arquivo"] and c["ini"] <= ini < c["fim"]
+                         for c in cenas)
+            evento(ini, ate, "Fala" if cartao else "Legenda", limpo(texto))
         return CABECALHO_ASS.replace("FONTE", self.cfg["fonte"]) \
             + "\n".join(linhas) + "\n"
 
     # ----------------------------- EXECUÇÃO ----------------------------
 
-    def produzir(self, arq: Path, acao: str = "gerar") -> bool:
-        """acao: preparar, montar ou gerar. Nunca levanta exceção."""
+    def produzir(self, arq: Path, acao: str = "gerar",
+                 refazer: bool = False) -> bool:
+        """acao: preparar, imagens, montar ou gerar. Nunca levanta
+        exceção."""
         try:
             self.p("-" * 60)
             self.p(f"VÍDEO: {arq.stem}")
@@ -470,6 +508,9 @@ class Produtor:
             if acao == "preparar":
                 self.p(f"  salve o vídeo do HeyGen como: {plano['avatar']}")
                 return True
+            if acao == "imagens":
+                cenas = self.img.obter(plano, refazer)
+                return any(c["arquivo"] for c in cenas)
             if acao == "gerar":
                 self.animar(plano)
             self.montar(plano)
@@ -596,6 +637,49 @@ def segundos(arq: Path) -> float:
                        arq.parent))
 
 
+def medidas(arq: str) -> tuple:
+    """(largura, altura), ou None se o arquivo não for uma imagem boa."""
+    try:
+        w, h = map(int, rodar(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x",
+             arq], Path(arq).parent).split()[0].split("x")[:2])
+    except (ErroVideo, ValueError, IndexError):
+        return None
+    return (w, h) if w > 0 and h > 0 else None
+
+
+def filtro_imagem(cena: dict, entrada: int, quadros: int, n: int) -> str:
+    """Enche a tela com a imagem e desliza devagar. A página da notícia rola
+    para baixo; as outras andam para um lado, alternando."""
+    w, h = cena["medidas"]
+    ini = f"[{entrada}:v]format=gbrp,setsar=1,"
+    if cena["tipo"] == "página":
+        fc = f"{ini}scale={L}:-2,pad={L}:max(ih\\,{A})"
+        x, y = "0", f"min(floor(n/2)\\,ih-{A})"
+    else:
+        cheia = (f"scale={SOBRA_L}:{SOBRA_A}:force_original_aspect_ratio="
+                 f"increase,crop={SOBRA_L}:{SOBRA_A}:(iw-ow)/2:(ih-oh)/3")
+        if w / h >= 1.3:
+            fc = ini + cheia
+        else:       # em pé ou quadrada: inteira, sobre ela mesma desfocada
+            fc = (f"{ini}split[a{n}][b{n}];[a{n}]{cheia},scale=iw/8:-2,"
+                  f"gblur=8,scale={SOBRA_L}:{SOBRA_A},"
+                  f"colorchannelmixer=rr=.5:gg=.5:bb=.5[c{n}];"
+                  f"[b{n}]scale=-2:{SOBRA_A}[d{n}];"
+                  f"[c{n}][d{n}]overlay=(W-w)/2:0:format=gbrp")
+        folga = SOBRA_L - L
+        x = f"min(floor(n/2)\\,{folga})"
+        if n % 2:
+            x = f"{folga}-{x}"
+        y = str((SOBRA_A - A) // 2)
+    # yuv444 no recorte: com 420 ele só andaria de 2 em 2 pontos
+    return (f"{fc},scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,"
+            f"loop=loop={quadros}:size=1,settb=1/{FPS},setpts=N,"
+            f"fps={FPS},crop={L}:{A}:{x}:{y}:exact=1,format=yuv420p,setsar=1,"
+            f"trim=end_frame={quadros}[s{n}]")
+
+
 def tempo_ass(quadro: int) -> str:
     c = round(quadro * 100 / FPS)
     return f"{c // 360000}:{c // 6000 % 60:02d}:{c // 100 % 60:02d}." \
@@ -684,6 +768,10 @@ Style: Credito,FONTE,36,&H00C8BEB4,0,&H00000000,&H80000000,0,0,0,0,100,100,\
 0,0,1,0,0,7,170,170,150,1
 Style: Nome,FONTE,64,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
 0,0,1,3,1,7,0,0,0,1
+Style: Fonte,FONTE,30,&H00FFFFFF,0,&H60000000,&H60000000,0,0,0,0,100,100,\
+0,0,3,10,0,9,170,40,36,1
+Style: Sombra,FONTE,20,&H70000000,0,&H00000000,&H00000000,0,0,0,0,100,100,\
+0,0,1,0,0,7,0,0,0,1
 Style: Faixa,FONTE,20,&H0000D7FF,0,&H00000000,&H00000000,0,0,0,0,100,100,\
 0,0,1,0,0,7,0,0,0,1
 
@@ -738,10 +826,14 @@ def main() -> int:
     for nome, ajuda in (
             ("preparar", "só o áudio para o HeyGen, sem pagar"),
             ("gerar", "avatar e montagem"),
-            ("montar", "só a montagem, com o avatar que já existe")):
+            ("montar", "só a montagem, com o avatar que já existe"),
+            ("imagens", "só as imagens dos trechos sem ela")):
         s = sub.add_parser(nome, help=ajuda)
         s.add_argument("roteiros", nargs="*",
                        help="número do roteiro no último dia, ou caminho")
+        if nome == "imagens":
+            s.add_argument("--refazer", action="store_true",
+                           help="descarta as atuais e escolhe outras")
     args = ap.parse_args()
 
     import ancapsi              # log, avisos e chaves do programa principal
@@ -764,8 +856,11 @@ def main() -> int:
             if args.acao == "teste":
                 return 0 if v.teste(arqs[0], args.motor or MOTORES_TESTE) \
                     else 1
-            feitos = sum(v.produzir(x, args.acao) for x in arqs)
+            feitos = sum(v.produzir(x, args.acao,
+                                    getattr(args, "refazer", False))
+                         for x in arqs)
         v.p(f"FIM | {feitos} de {len(arqs)} | HeyGen ~US$ {v.custo:.2f} | "
+            f"Ilustrações ~US$ {v.img.custo:.2f} | "
             f"Claude ~US$ {g.custo:.2f}")
         return 0 if feitos == len(arqs) else 1
     except ErroVideo as e:

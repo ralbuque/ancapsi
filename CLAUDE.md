@@ -114,8 +114,24 @@ grafia normal). `automatico: False` de propósito: o Ricardo aprova o áudio ant
 de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
-site → `montar`. As marcações [NA TELA] ainda não são usadas. Falta: imagens e
-envio ao YouTube (marcar como conteúdo sintético).
+site → `montar`. Falta: envio ao YouTube (marcar como conteúdo sintético).
+
+## Imagens (`imagens.py`, bloco `IMAGENS`)
+
+Chamado por `Produtor.montar()`: divide os trechos sem a Sibila em cenas de ~7 s
+(fim de frase), o Claude planeja as buscas (usa as marcações [NA TELA]), depois
+OLHA as miniaturas e escolhe ou recusa. Fontes: página da notícia fotografada
+pelo Edge/Chrome do servidor em modo headless, Wikimedia Commons, Pexels e
+ilustração do Gemini. Regras que não devem afrouxar: do Commons só PD/CC0/CC BY
+(BY-SA pode obrigar o vídeo a ter a mesma licença); IA só faz desenho, com
+rótulo na tela, e `nome_proprio()` recusa pedido que cite alguém, porque pessoa
+real em cena inventada não cabe em canal de notícias; foto de pessoa é
+conferida pela legenda, não pelo rosto. Cena sem imagem fica com a manchete, e
+montagem que falhar com as imagens é refeita sem elas. O `--imagens.json` tem
+`creditos`, que o envio ao YouTube põe na descrição (CC BY exige). Arquivo com
+tamanho diferente do gravado = trocado à mão, perde o crédito antigo. A API de
+imagem do ElevenLabs exige o plano Pro; ele tem o Creator, por isso o Gemini.
+O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Autenticações (tudo no config.py, fora do Git)
 

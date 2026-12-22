@@ -267,6 +267,19 @@ VIDEO = {
     "automatico": False,        # True: gera E PAGA sozinho após a narração
 }
 
+# --- Imagens nos trechos sem a Sibila (imagens.py) ---
+# Sem chave nenhuma já usa a página da notícia e fotos do Wikimedia Commons.
+# Só as imagens:  python video.py imagens 1     (--refazer escolhe outras)
+IMAGENS = {
+    "enabled": True,
+    "pexels_key": "",           # banco de fotos, grátis: pexels.com/api
+    "gemini_key": "",           # ilustrações, paga: aistudio.google.com/apikey
+    "max_ia": 4,                # ilustrações por vídeo, US$ 0,034 cada
+    "segundos": 7,              # duração média de cada imagem
+    "navegador": "",            # vazio = acha o Edge ou o Chrome sozinho
+    "contato": "",              # opcional: site ou e-mail enviado ao Wikimedia
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto
