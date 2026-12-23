@@ -447,7 +447,7 @@ class Enviador:
         if recurso is None:
             recurso = self._mandar(sessao["url"], mp4, feito, total)
         est.pop("sessao")
-        est.update(video_id=recurso["id"],
+        est.update(video_id=recurso["id"], tamanho=total,
                    enviado_em=time.strftime("%Y-%m-%d %H:%M"))
         gravar(plano)
         self.p(f"  ENVIADO: https://youtu.be/{est['video_id']}")
@@ -576,9 +576,11 @@ class Enviador:
             return
         linhas = [est["titulo"], "", f"Assistir: https://youtu.be/"
                   f"{est['video_id']}",
-                  "Deixar público: https://studio.youtube.com/video/"
-                  f"{est['video_id']}/edit", "",
-                  "Conferir antes de publicar:"]
+                  f"Deixar público: {studio(est['video_id'])}"]
+        if est.get("anteriores"):
+            linhas.append("Versão anterior, ainda no canal se você não a "
+                          f"tirou: {studio(est['anteriores'][-1])}")
+        linhas += ["", "Conferir antes de publicar:"]
         linhas += [f"- {c}" for c in rot.get("conferir") or
                    ["Nada a destacar."]]
         canais = self.g._notify(f"Vídeo para aprovar: {est['titulo'][:80]}",
@@ -587,6 +589,20 @@ class Enviador:
                "  sem aviso: ALERTS não está configurado")
         est["avisado"] = True
         gravar(plano)
+
+    def explicar_refeito(self, plano: dict, arq: Path) -> None:
+        """O vídeo mudou depois do envio. Não envia nem toca no antigo."""
+        antigo, mp4 = plano["est"]["video_id"], plano["mp4"]
+        feito = time.strftime("%d/%m às %H:%M",
+                              time.localtime(mp4.stat().st_mtime))
+        self.p("  NÃO ENVIADO: já existe uma versão no canal, e o vídeo foi "
+               "refeito depois dela")
+        self.p(f"  no canal, a antiga: https://youtu.be/{antigo}")
+        self.p(f"  aqui, a nova, de {feito}: {mp4}")
+        self.p("  para enviar a nova, como não listada:")
+        self.p(f"    py -3.12 envio.py enviar {como_pedir(arq)} --de-novo")
+        self.p("  a antiga não sai sozinha. Para tirar do ar: "
+               f"{studio(antigo)}")
 
     # ----------------------------- EXECUÇÃO ----------------------------
 
@@ -600,26 +616,30 @@ class Enviador:
             est = plano["est"]
             if acao == "enviar":
                 self.conferir_canal()   # antes de gastar com a IA
-                if est.get("video_id") and de_novo:
-                    self.p(f"  o anterior continua no canal: https://youtu.be/"
-                           f"{est['video_id']}")
-                    est.setdefault("anteriores", []).append(est["video_id"])
-                    for k in ("video_id", "capa_enviada", "avisado",
-                              "sessao"):
-                        est.pop(k, None)
-                    gravar(plano)
-            enviado = est.get("video_id")
+            mudou = refeito(plano)
+            if acao == "enviar" and mudou and not de_novo:
+                self.explicar_refeito(plano, arq)
+                return False
             seg = video.segundos(plano["mp4"])
             # 1 s de tolerância: o vídeo arredonda para cima a duração do áudio
-            if (acao == "enviar" and not enviado
+            if (acao == "enviar" and (de_novo or not est.get("video_id"))
                     and seg > roteiros.MAXIMO_SEGUNDOS + 1):
                 raise ErroEnvio(
                     f"o vídeo tem {seg:.0f}s, e o limite é "
                     f"{roteiros.MAXIMO_SEGUNDOS}s, para entrar como Short. "
                     "Não foi enviado. Encurte com narracao.py narrar e faça o "
                     "vídeo de novo")
+            if acao == "enviar" and est.get("video_id") and de_novo:
+                self.p("  a versão anterior continua no canal. Para tirar do "
+                       f"ar: {studio(est['video_id'])}")
+                est.setdefault("anteriores", []).append(est["video_id"])
+                for k in ("video_id", "capa_enviada", "avisado", "sessao",
+                          "tamanho"):
+                    est.pop(k, None)
+                gravar(plano)
+            enviado = est.get("video_id")
             self.textos(plano)
-            if not enviado:
+            if not enviado or mudou:
                 est["descricao"] = self.descricao(plano)
                 gravar(plano)
             self.desenhar_capa(plano)
@@ -629,8 +649,8 @@ class Enviador:
                 self.p(f"  para mudar título ou frase, edite: {plano['arq']}")
                 return True
             if enviado:
-                self.p(f"  já enviado: https://youtu.be/{enviado} (use "
-                       "--de-novo para enviar outra vez)")
+                self.p(f"  já enviado, e o arquivo é o mesmo: "
+                       f"https://youtu.be/{enviado}")
             else:
                 self.enviar(plano)
             # em Short, a thumbnail só pega depois do processamento
@@ -659,6 +679,35 @@ def enviar_novo(gerador, arq: Path) -> None:
         e.p("envio não é automático; para enviar: python envio.py enviar")
         return
     e.produzir(arq)
+
+
+def refeito(plano: dict) -> bool:
+    """O arquivo do vídeo mudou desde o envio?"""
+    est, st = plano["est"], plano["mp4"].stat()
+    if not est.get("video_id"):
+        return False
+    if est.get("tamanho"):
+        return st.st_size != est["tamanho"]
+    try:                        # enviado antes de o tamanho ser guardado
+        em = time.mktime(time.strptime(est["enviado_em"], "%Y-%m-%d %H:%M"))
+    except (KeyError, ValueError):
+        return False
+    return st.st_mtime >= em + 60
+
+
+def studio(video_id: str) -> str:
+    return f"https://studio.youtube.com/video/{video_id}/edit"
+
+
+def como_pedir(arq: Path) -> str:
+    """Número do roteiro, ou o caminho, se ele não for do último dia."""
+    num = arq.stem[:2]
+    try:
+        if num.isdecimal() and video.achar_roteiros([num]) == [arq]:
+            return str(int(num))
+    except video.ErroVideo:
+        pass
+    return f'"{arq}"'
 
 
 def gravar(plano: dict) -> None:

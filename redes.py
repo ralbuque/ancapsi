@@ -429,7 +429,9 @@ class Publicador:
             except ErroRedes:
                 continue        # ainda sem vídeo
             yt = plano["yt"]
+            # vídeo refeito: o que está público é o antigo, não este arquivo
             if (yt.get("video_id") and yt.get("enviado_em", "") >= desde
+                    and not envio.refeito({**plano, "est": yt})
                     and self.pendentes(plano)):
                 espera[yt["video_id"]] = arq
         if not espera:
