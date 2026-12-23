@@ -70,7 +70,13 @@ ACHAR = r"""(() => {
     const q = document.elementFromPoint(x, r.top + r.height * k);
     return !q || !(melhor.e.contains(q) || q.contains(melhor.e));
   }).length;
-  return {...dados, texto: melhor.t, topo: r.top + scrollY, altura: r.height,
+  // há foto da matéria no pedaço fotografado?
+  const comFoto = [...document.images].some(i => {
+    const q = i.getBoundingClientRect();
+    return i.complete && i.naturalWidth > 100 && q.width > 200 &&
+           q.height > 100 && q.bottom > r.bottom && q.top < r.top + 500;
+  });
+  return {...dados, comFoto, texto: melhor.t, topo: r.top + scrollY, altura: r.height,
           coberta: cobre >= 2, pagina: document.documentElement.scrollHeight};
 })()"""
 
@@ -79,10 +85,12 @@ class ErroPagina(Exception):
     pass
 
 
-def fotografar(navegador: str, url: str, fixo: Path = None) -> tuple:
+def fotografar(navegador: str, url: str, fixo: Path = None,
+               script: bool = True) -> tuple:
     """(png, dados): dados tem jornal, titulo e data declarados pela página.
     png é None quando a página não serve; dados["motivo"] diz por quê. "fixo"
-    é a pasta do perfil do Brave; sem ela, o perfil é novo e descartado."""
+    é a pasta do perfil do Brave; sem ela, o perfil é novo e descartado.
+    Com script=False a página abre sem JavaScript."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         perfil = fixo or Path(tmp) / "perfil"
         perfil.mkdir(parents=True, exist_ok=True)
@@ -105,7 +113,7 @@ def fotografar(navegador: str, url: str, fixo: Path = None) -> tuple:
                 while not tem_listas(perfil) and time.time() < limite:
                     time.sleep(2)
                 time.sleep(4)       # as listas ainda vão para a memória
-            return _fotografar(aba, url)
+            return _fotografar(aba, url, script)
         except (OSError, http.client.HTTPException, ValueError, KeyError,
                 StopIteration) as e:
             raise ErroPagina(f"o navegador falhou ({type(e).__name__}: {e})")
@@ -113,15 +121,18 @@ def fotografar(navegador: str, url: str, fixo: Path = None) -> tuple:
             fechar(aba, proc)
 
 
-def _fotografar(aba, url: str) -> tuple:
+def _fotografar(aba, url: str, script: bool) -> tuple:
     aba.pedir("Page.enable")
     aba.pedir("Emulation.setDeviceMetricsOverride", width=LARGURA,
               height=ALTURA, deviceScaleFactor=ESCALA, mobile=False)
+    if not script:              # vale só para a página; ACHAR continua rodando
+        aba.pedir("Emulation.setScriptExecutionDisabled", value=True)
     r = aba.pedir("Page.navigate", url=url)
     if r.get("errorText"):
         return None, {"motivo": f"não abriu: {r['errorText']}"}
     aba.esperar("Page.loadEventFired", ESPERA_CARGA)
-    limite = time.time() + ESPERA_MANCHETE
+    # sem script, o que não veio no HTML não vai aparecer depois
+    limite = time.time() + (ESPERA_MANCHETE if script else 2)
     while True:
         d = aba.avaliar(ACHAR.replace("ROLAR", "false"))
         if d.get("achou") or time.time() > limite:

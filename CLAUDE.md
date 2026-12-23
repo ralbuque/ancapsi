@@ -185,7 +185,9 @@ põem propaganda e menu antes. Manchete ausente ou coberta por aviso = página
 descartada, entra o cartão. Não esconder avisos nem disfarçar o navegador. O
 Brave, se instalado, vai primeiro e bloqueia propaganda; o perfil dele é fixo
 (`brave_perfil/`), porque as listas de bloqueio são baixadas para lá depois de
-abrir. Testar sem gastar: `python imagens.py pagina <link>`.
+abrir. Notícia abre primeiro sem JavaScript (ideia do Ricardo: evita promoções e
+avisos) e depois com ele, se faltar manchete ou foto; redes sociais, só com ele e
+no Edge/Chrome primeiro. Só o alto da matéria vai para a tela. Testar sem gastar: `python imagens.py pagina <link>`.
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)
