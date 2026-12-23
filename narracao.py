@@ -535,10 +535,10 @@ Mude:
 - A concordância de quem narra, quando fala de si em primeira pessoa, para o \
 gênero pedido. No feminino: "obrigado" vira "obrigada", "eu fiquei \
 convencido" vira "eu fiquei convencida", "eu mesmo" vira "eu mesma".
-- A chamada, que é o bloco com apresentação, data, quem sugeriu a notícia e \
-pedido de like: ela deve sair uma vez só, idêntica à que está em <chamada>, \
-sozinha em um parágrafo. Se o roteiro tiver outro bloco assim, troque-o por \
-ela; se não tiver nenhum, coloque-a logo depois do gancho.
+- A chamada, que é o bloco com apresentação, data e quem sugeriu a notícia: \
+ela deve sair uma vez só, idêntica à que está em <chamada>, sozinha em um \
+parágrafo. Se o roteiro tiver outro bloco assim, com ou sem pedido de like, \
+troque-o inteiro por ela; se não tiver nenhum, coloque-a logo depois do gancho.
 - Quem chama o narrador de Peter, como em "Ah, Peter, mas...": use o \
 primeiro nome que estiver na chamada ou, se não houver nome nela, tire o nome.
 - Vivência pessoal que só cabe ao Peter: corte ou troque por uma frase \

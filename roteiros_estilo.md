@@ -15,8 +15,8 @@ leitura da matéria com comentário por cima e uma previsão no final.
    mostrar a matéria.
 3. **Contexto e explicação.** Explica o conceito difícil como quem fala com um
    amigo, muitas vezes com "para quem não sabe" ou "vamos entender".
-4. **Bloco fixo.** Nome, canal, data da gravação, quem sugeriu a notícia,
-   pedido de like e inscrição com uma frase engraçada.
+4. **Bloco fixo.** Nome, canal, data da gravação e quem sugeriu a notícia. O
+   pedido de like não é falado: aparece só na tela.
 5. **Leitura comentada.** Lê um trecho da matéria, para, traduz e critica. É a
    parte mais longa.
 6. **Volta à tese.** Repete o argumento central com outras palavras, em geral
