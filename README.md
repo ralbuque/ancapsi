@@ -112,6 +112,7 @@ Uso:
 
 - Ver título, descrição e thumbnail sem enviar: `python envio.py preparar 1`. Para mudar, edite o `--youtube.json` ou troque o `--capa.jpg`, na pasta `video/`.
 - Enviar: `python envio.py enviar 1`. Se cair no meio, rode de novo: continua de onde parou, sem duplicar.
+- Refez um vídeo já enviado: o programa avisa e mostra o comando para enviar a versão nova (`--de-novo`). A antiga continua no canal até você tirá-la do ar no Studio.
 - Fazer tudo sozinho todo dia, do roteiro ao envio: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo.
 
 ## Vídeos da Sibila no Instagram, TikTok e X

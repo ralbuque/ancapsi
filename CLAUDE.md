@@ -185,7 +185,10 @@ o Ricardo aprova no Studio, e os escopos (upload + leitura) nem permitem editar.
 `VIDEO["automatico"]` (a que gasta). `<base>--youtube.json` guarda título, frase
 da capa, id e a sessão do envio, gravada ANTES dos bytes: cair no meio retoma e
 não duplica. `--imagens.json` → `creditos` entra na descrição (licença CC BY);
-ilegível = não envia. Thumbnail vertical, 1080x1920, colocada só DEPOIS de o
+ilegível = não envia. `refeito()`: se o .mp4 mudou depois do
+envio, `enviar` não toca no vídeo antigo e mostra o comando com `--de-novo`;
+`redes.py` também não publica esse arquivo, porque o aval foi para o antigo.
+Thumbnail vertical, 1080x1920, colocada só DEPOIS de o
 YouTube processar: antes disso ela pode não pegar em Short (documentação de
 thumbnails.set). Se demorar mais de 30 min, rodar `envio.py enviar` de novo põe
 só a thumbnail. Regras do Google conferidas em 12/2026: desde 02/11/2026
