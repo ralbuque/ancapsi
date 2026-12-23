@@ -93,6 +93,9 @@ ESTILO_IA = (
     "logos or real people. Scene: ")
 
 
+# redes sociais não mostram nada sem JavaScript
+SO_COM_SCRIPT = re.compile(r"(^|\.)(x|twitter|instagram|facebook|threads|"
+                           r"tiktok|youtube|bsky)\.(com|net|app)$")
 PERFIL_BRAVE = Path(__file__).resolve().parent / "brave_perfil"
 
 
@@ -602,32 +605,22 @@ class Buscador:
         if not endereco_publico(url):
             self.p("    AVISO: endereço inválido ou fora do ar")
             return None
-        dados = None
-        for navegador in opcoes:
-            nome = Path(navegador).stem
-            fixo = PERFIL_BRAVE if "brave" in nome.lower() else None
-            if fixo and not pagina.tem_listas(fixo) and not self._sem_listas:
-                self.p("    primeira vez com o Brave: espero até "
-                       f"{pagina.ESPERA_LISTAS // 60} min ele baixar as "
-                       "listas de propaganda")
-            try:
-                dados, info = pagina.fotografar(
-                    navegador, url, None if self._sem_listas else fixo)
-            except (pagina.ErroPagina, OSError) as e:
-                self.p(f"    AVISO: {nome}: {e}")
-                continue
-            finally:
-                if fixo and not self._sem_listas \
-                        and not pagina.tem_listas(fixo):
-                    self._sem_listas = True     # não espera de novo hoje
-                    self.p("    AVISO: o Brave não baixou as listas; a "
-                           "propaganda pode aparecer")
-            if info.get("titulo") or url not in self._publico:
-                self._publico[url] = info
-            if dados:
-                self.p(f"    fotografada com: {nome}")
+        # notícia abre sem JavaScript, para não carregar promoções e avisos;
+        # se faltar a manchete ou a foto, tenta de novo com ele
+        rede = SO_COM_SCRIPT.search(site)
+        if rede:
+            opcoes.reverse()        # Edge ou Chrome antes do Brave
+        tentativas = ([] if rede else [(opcoes[0], False)]) \
+            + [(x, True) for x in opcoes]
+        dados = info = None
+        for navegador, script in tentativas:
+            foto, d = self._tentar(navegador, url, script)
+            if d.get("titulo") or url not in self._publico:
+                self._publico[url] = d
+            if foto and (d["comFoto"] or not dados):
+                dados, info = foto, d
+            if dados and info["comFoto"]:
                 break
-            self.p(f"    AVISO: {nome}: página descartada: {info['motivo']}")
         if not dados:
             return None
         self.p(f"    manchete a {info['topo']:.0f} pontos do alto; a foto "
@@ -638,6 +631,31 @@ class Buscador:
         return {"tipo": "página", "id": url, "dados": dados,
                 "amostra": amostra, "rotulo": f"página de {site}",
                 "credito": f"Fonte: {site}", "fonte": ""}
+
+    def _tentar(self, navegador: str, url: str, script: bool) -> tuple:
+        """Uma foto da página: (png ou None, dados da página)."""
+        nome = Path(navegador).stem + (" com" if script else " sem") \
+            + " JavaScript"
+        fixo = PERFIL_BRAVE if "brave" in nome.lower() else None
+        if self._sem_listas:
+            fixo = None
+        if fixo and not pagina.tem_listas(fixo):
+            self.p("    primeira vez com o Brave: espero até "
+                   f"{pagina.ESPERA_LISTAS // 60} min ele baixar as listas "
+                   "de propaganda")
+        try:
+            foto, d = pagina.fotografar(navegador, url, fixo, script)
+        except (pagina.ErroPagina, OSError) as e:
+            foto, d = None, {"motivo": str(e)}
+        if fixo and not pagina.tem_listas(fixo):
+            self._sem_listas = True     # não espera de novo nesta vez
+            self.p("    AVISO: o Brave não baixou as listas; a propaganda "
+                   "pode aparecer")
+        self.p(f"    {nome}: " + (
+            f"página descartada: {d['motivo']}" if not foto else
+            "manchete e foto da matéria" if d["comFoto"] else
+            "manchete, mas sem foto da matéria"))
+        return foto, d
 
     def _reduzir(self, dados: bytes) -> bytes:
         """Miniatura para o Claude ver, ou None."""
