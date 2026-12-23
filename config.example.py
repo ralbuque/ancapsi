@@ -212,14 +212,14 @@ ROTEIROS = {
     "enabled": True,
     "hora": 7,              # hora de Brasília (CLOCK_UTC_OFFSET)
     "quantidade": 3,        # roteiros por dia
-    "max_palavras": 440,    # LIMITE de tamanho, já com a chamada fixa (~65):
+    "max_palavras": 440,    # LIMITE de tamanho, já com a chamada fixa (~30):
                             # 440 = ~2min40s. É o teto, para caber em um
                             # Short (3 min); aqui só dá para diminuir
     # "esforco": "medium",  # low / medium / high: mais alto = mais caro
     # "max_buscas": 6,      # buscas na internet por roteiro
     # "max_idade_dias": 2,  # ignora notícias mais antigas
     # "modelo": "claude-opus-5-6",
-    # Chamada fixa (data, quem sugeriu, like): veja "chamada" em
+    # Chamada fixa (data, quem sugeriu): veja "chamada" em
     # roteiros.PADROES; pode copiar para cá e mudar o texto.
     # "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSI",
 }

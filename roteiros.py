@@ -46,13 +46,11 @@ PADROES = {
     "max_idade_dias": 2,        # ignora notícias mais antigas
     "max_buscas": 6,            # buscas na internet por roteiro
     "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSI",
-    # chamada fixa, igual em todo roteiro. {obrigado} segue o gênero da voz
-    "chamada": "{apresentacao}, e hoje é dia {data}. {sugestao} {obrigado} a "
-               "todos que sugerem notícias lá e {obrigado} a você que está "
-               "assistindo nosso vídeo. Se você gosta do nosso conteúdo, por "
-               "favor, deixe o seu like e se inscreva no canal.",
-    "sugestao": "Essa notícia foi sugerida por {autor}, lá no site "
-                "ancap.si.",
+    # chamada fixa, igual em todo roteiro. O pedido de like não é falado: é
+    # um balão que o video.py põe logo depois dela. Também aceita {obrigado},
+    # que segue o gênero da voz
+    "chamada": "{apresentacao}, e hoje é dia {data}. {sugestao}",
+    "sugestao": "Essa notícia foi sugerida por {autor}.",
     "sugestao_sem_autor": "Essa notícia foi sugerida lá no site ancap.si.",
 }
 
@@ -417,7 +415,7 @@ class Gerador:
             "bordão, comparação ou fecho parecido com os roteiros anteriores; "
             "(4) trecho que não soa como o Peter; (5) texto acima do limite; "
             "(6) [CHAMADA] ausente, repetida ou com o conteúdo dela dito em "
-            "outro ponto. "
+            "outro ponto; (7) pedido de like ou de inscrição. "
             "Se algo já está bom, não mexa. Liste em \"correcoes\" o que "
             "mudou.\n\n" + base
             + f"\n\n<rascunho>\n{json.dumps(rot, ensure_ascii=False)}\n"
@@ -689,7 +687,7 @@ def data_por_extenso(d: datetime) -> str:
 
 def montar_chamada(cfg: dict, apresentacao: str, genero: str, dia: datetime,
                    autor: str) -> str:
-    """Quem fala, canal, data, quem sugeriu a notícia e pedido de like."""
+    """Quem fala, canal, data e quem sugeriu a notícia."""
     obrigado = "obrigada" if genero == "f" else "obrigado"
     autor = (autor or "").strip()
     texto = cfg["chamada"]
@@ -794,9 +792,10 @@ afirme crime sem condenação ou fonte.
 branco, sem subtítulos nem markdown. As únicas marcações permitidas são \
 [CHAMADA] e [NA TELA: descrição], sozinhas na linha.
 - [CHAMADA] aparece exatamente uma vez, logo depois do gancho. O programa põe \
-ali o texto fixo com apresentação, data, quem sugeriu a notícia e pedido de \
-like. Não escreva esse conteúdo em nenhum outro ponto, mesmo que o guia e os \
-exemplos tenham um bloco fixo diferente.
+ali o texto fixo com apresentação, data e quem sugeriu a notícia. Não escreva \
+esse conteúdo em nenhum outro ponto, mesmo que o guia e os exemplos tenham um \
+bloco fixo diferente.
+- Não peça like nem inscrição em nenhum ponto: o pedido aparece só na tela.
 - [NA TELA: descrição] aparece no máximo três vezes.
 - Escreva siglas e números do jeito que ele falaria.
 
