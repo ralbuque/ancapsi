@@ -118,6 +118,7 @@ class Buscador:
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self.custo = 0.0        # só o Gemini; o Claude soma no gerador
         self._publico = {}      # url: título declarado pela página aberta
+        self._titulos = {}      # url: título lido no pedido direto
         self._sem_listas = False    # o Brave não baixou as listas
         self._ficha = None      # acesso ao Openverse e quando vence
 
@@ -605,6 +606,7 @@ class Buscador:
         if not endereco_publico(url):
             self.p("    AVISO: endereço inválido ou fora do ar")
             return None
+        titulo = self._declarado(url)[1]
         # notícia abre sem JavaScript, para não carregar promoções e avisos;
         # se faltar a manchete ou a foto, tenta de novo com ele
         rede = SO_COM_SCRIPT.search(site)
@@ -614,7 +616,7 @@ class Buscador:
             + [(x, True) for x in opcoes]
         dados = info = None
         for navegador, script in tentativas:
-            foto, d = self._tentar(navegador, url, script)
+            foto, d = self._tentar(navegador, url, script, titulo)
             if d.get("titulo") or url not in self._publico:
                 self._publico[url] = d
             if foto and (d["comFoto"] or not dados):
@@ -632,7 +634,18 @@ class Buscador:
                 "amostra": amostra, "rotulo": f"página de {site}",
                 "credito": f"Fonte: {site}", "fonte": ""}
 
-    def _tentar(self, navegador: str, url: str, script: bool) -> tuple:
+    def _declarado(self, url: str) -> tuple:
+        """(jornal, título, data) públicos, lidos uma vez só por página."""
+        if url not in self._titulos:
+            try:
+                self._titulos[url] = manchete(self._baixar(url))
+            except ErroImagem as e:
+                self.p(f"    AVISO: o site não respondeu ao pedido direto: {e}")
+                self._titulos[url] = ("", "", "")
+        return self._titulos[url]
+
+    def _tentar(self, navegador: str, url: str, script: bool,
+                titulo: str) -> tuple:
         """Uma foto da página: (png ou None, dados da página)."""
         nome = Path(navegador).stem + (" com" if script else " sem") \
             + " JavaScript"
@@ -644,7 +657,8 @@ class Buscador:
                    f"{pagina.ESPERA_LISTAS // 60} min ele baixar as listas "
                    "de propaganda")
         try:
-            foto, d = pagina.fotografar(navegador, url, fixo, script)
+            foto, d = pagina.fotografar(navegador, url, fixo, script,
+                                        titulo)
         except (pagina.ErroPagina, OSError) as e:
             foto, d = None, {"motivo": str(e)}
         if fixo and not pagina.tem_listas(fixo):
@@ -703,11 +717,7 @@ class Buscador:
         navegador = achar_navegador(self.cfg["navegador"])
         if not navegador or not endereco_publico(url):
             return None
-        try:
-            jornal, titulo, data = manchete(self._baixar(url))
-        except ErroImagem as e:
-            self.p(f"    AVISO: {site} não respondeu ao pedido direto: {e}")
-            jornal = titulo = data = ""
+        jornal, titulo, data = self._declarado(url)
         if not titulo:              # o que o navegador conseguiu ler
             info = self._publico.get(url) or {}
             jornal = (info.get("jornal") or "")[:60]
@@ -716,6 +726,7 @@ class Buscador:
         if not titulo:
             self.p(f"    AVISO: sem cartão de {site}: página sem título")
             return None
+        titulo = sem_jornal(titulo, jornal, site)
         jornal = jornal or site
         self.p(f"  cartão: {jornal}: {titulo}")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -891,6 +902,20 @@ def manchete(pagina: bytes) -> tuple:
         metas.setdefault(nome, roteiros._limpar(attrs.get("content", "")))
     return (metas.get("og:site_name", "")[:60], metas.get("og:title", "")[:200],
             dia_br(metas.get("article:published_time", "")))
+
+
+def sem_jornal(titulo: str, jornal: str, site: str) -> str:
+    """Tira o nome do jornal do fim do título: o cartão já o mostra."""
+    def so_letras(s):
+        return re.sub(r"[\W_]", "", s.lower())
+    m = re.match(r"(.{15,}\S)\s+[|\-–—•·]\s+(.{2,40})$", titulo)
+    if not m:
+        return titulo
+    fim, nome = so_letras(m[2]), so_letras(jornal)
+    if fim and (fim in nome or nome and nome in fim
+                or fim in so_letras(site)):
+        return m[1]
+    return titulo
 
 
 def dia_br(iso: str) -> str:

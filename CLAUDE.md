@@ -182,7 +182,9 @@ e cortada no alto, o que também tira avisos de cookies do rodapé.
 Foto da página (`pagina.py`): comanda o navegador por DevTools (WebSocket próprio,
 sem biblioteca), acha a manchete e fotografa a partir dela, porque muitos jornais
 põem propaganda e menu antes. Manchete ausente ou coberta por aviso = página
-descartada, entra o cartão. Não esconder avisos nem disfarçar o navegador. O
+descartada, entra o cartão. Também é descartada a página com HTTP de erro ou sem
+título parecido com o público: em 23/12/2026 o erro 522 do Poder360 e a
+verificação de robô da Revista Oeste passaram por matéria. Não esconder avisos nem disfarçar o navegador. O
 Brave, se instalado, vai primeiro e bloqueia propaganda; o perfil dele é fixo
 (`brave_perfil/`), porque as listas de bloqueio são baixadas para lá depois de
 abrir. Notícia abre primeiro sem JavaScript (ideia do Ricardo: evita promoções e

@@ -36,13 +36,15 @@ ESPERA_LISTAS = 180             # na 1ª vez, até o Brave baixar as listas
 LISTAS_BRAVE = "iodkpdagapdfkphljnddpjlldadblomo"
 
 # Acha a manchete: o título visível mais parecido com o que o jornal declara
-# para compartilhamento. Sem declaração, o maior h1. Posição em pontos.
+# para compartilhamento (ou no <title>). Nada parecido = não é a matéria: erro,
+# verificação de robô, nome do site. Posição em pontos.
 ACHAR = r"""(() => {
   const meta = n => (document.querySelector(
     `meta[property="${n}"],meta[name="${n}"]`) || {}).content || "";
   const palavras = s => new Set((s || "").toLowerCase().normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]{3,}/g) || []);
-  const alvo = palavras(meta("og:title") || document.title);
+  const publico = meta("og:title") || ESPERADO;
+  const alvo = palavras(publico || document.title);
   let melhor = null;
   for (const e of document.querySelectorAll("h1,h2,[class*=title],[class*=headline]")) {
     const r = e.getBoundingClientRect(), t = (e.innerText || "").trim();
@@ -54,8 +56,8 @@ ACHAR = r"""(() => {
     for (const w of p) if (alvo.has(w)) iguais++;
     const comum = iguais / Math.max(p.size, alvo.size, 1);
     const h1 = e.tagName === "H1";
-    // h1 sem nada da manchete declarada é nome do site ou da editoria
-    if (comum < (h1 ? (meta("og:title") ? 0.2 : 0) : 0.5)) continue;
+    // o h1 pode diferir um pouco do título de compartilhamento
+    if (comum < (h1 && publico ? 0.2 : 0.5)) continue;
     const nota = comum + (h1 ? 0.3 : 0) + Math.min(parseFloat(s.fontSize), 60) / 300;
     if (!melhor || nota > melhor.nota) melhor = {nota, e, t};
   }
@@ -86,11 +88,12 @@ class ErroPagina(Exception):
 
 
 def fotografar(navegador: str, url: str, fixo: Path = None,
-               script: bool = True) -> tuple:
+               script: bool = True, titulo: str = "") -> tuple:
     """(png, dados): dados tem jornal, titulo e data declarados pela página.
     png é None quando a página não serve; dados["motivo"] diz por quê. "fixo"
     é a pasta do perfil do Brave; sem ela, o perfil é novo e descartado.
-    Com script=False a página abre sem JavaScript."""
+    Com script=False a página abre sem JavaScript. "titulo" é a manchete já
+    conhecida, para conferir quando a página não declarar a dela."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         perfil = fixo or Path(tmp) / "perfil"
         perfil.mkdir(parents=True, exist_ok=True)
@@ -113,7 +116,7 @@ def fotografar(navegador: str, url: str, fixo: Path = None,
                 while not tem_listas(perfil) and time.time() < limite:
                     time.sleep(2)
                 time.sleep(4)       # as listas ainda vão para a memória
-            return _fotografar(aba, url, script)
+            return _fotografar(aba, url, script, titulo)
         except (OSError, http.client.HTTPException, ValueError, KeyError,
                 StopIteration) as e:
             raise ErroPagina(f"o navegador falhou ({type(e).__name__}: {e})")
@@ -121,8 +124,10 @@ def fotografar(navegador: str, url: str, fixo: Path = None,
             fechar(aba, proc)
 
 
-def _fotografar(aba, url: str, script: bool) -> tuple:
+def _fotografar(aba, url: str, script: bool, titulo: str) -> tuple:
+    achar = ACHAR.replace("ESPERADO", json.dumps(titulo))
     aba.pedir("Page.enable")
+    aba.pedir("Network.enable")
     aba.pedir("Emulation.setDeviceMetricsOverride", width=LARGURA,
               height=ALTURA, deviceScaleFactor=ESCALA, mobile=False)
     if not script:              # vale só para a página; ACHAR continua rodando
@@ -130,21 +135,25 @@ def _fotografar(aba, url: str, script: bool) -> tuple:
     r = aba.pedir("Page.navigate", url=url)
     if r.get("errorText"):
         return None, {"motivo": f"não abriu: {r['errorText']}"}
+    aba.quadro = r["frameId"]
     aba.esperar("Page.loadEventFired", ESPERA_CARGA)
     # sem script, o que não veio no HTML não vai aparecer depois
     limite = time.time() + (ESPERA_MANCHETE if script else 2)
     while True:
-        d = aba.avaliar(ACHAR.replace("ROLAR", "false"))
-        if d.get("achou") or time.time() > limite:
+        d = aba.avaliar(achar.replace("ROLAR", "false"))
+        if d.get("achou") and aba.status() < 400 or time.time() > limite:
             break
         time.sleep(1)
+    if aba.status() >= 400:
+        return None, {**d, "motivo": f"o site respondeu com erro ou bloqueio "
+                                     f"(HTTP {aba.status()})"}
     if not d.get("achou"):
         return None, {**d, "motivo": "a manchete não apareceu (página em "
                                      "branco, bloqueio ou erro)"}
     # rolar faz carregar a foto da matéria e aparecer o aviso de assinatura
-    aba.avaliar(ACHAR.replace("ROLAR", "true"))
+    aba.avaliar(achar.replace("ROLAR", "true"))
     time.sleep(3)
-    d = aba.avaliar(ACHAR.replace("ROLAR", "true"))
+    d = aba.avaliar(achar.replace("ROLAR", "true"))
     if not d.get("achou"):
         return None, {**d, "motivo": "a manchete sumiu depois de carregar"}
     if d["coberta"]:
@@ -201,6 +210,7 @@ class Aba:
         c.close()
         caminho = "/" + alvo["webSocketDebuggerUrl"].split("/", 3)[3]
         self.n, self.eventos = 0, set()
+        self.quadro, self.respostas = None, {}  # quadro: último status HTTP
         self.s = socket.create_connection(("127.0.0.1", porta_), timeout=60)
         chave = base64.b64encode(os.urandom(16)).decode()
         self.s.sendall((f"GET {caminho} HTTP/1.1\r\nHost: 127.0.0.1:{porta_}"
@@ -257,6 +267,10 @@ class Aba:
                     raise ErroPagina(f"{metodo}: {m['error'].get('message')}")
                 return m["result"]
             self.eventos.add(m.get("method"))
+            p = m.get("params", {})
+            if (m.get("method") == "Network.responseReceived"
+                    and p.get("type") == "Document"):
+                self.respostas[p.get("frameId")] = p["response"]["status"]
 
     def esperar(self, evento: str, segundos: float) -> None:
         """Página que nunca termina de carregar segue assim mesmo."""
@@ -264,6 +278,10 @@ class Aba:
         while evento not in self.eventos and time.time() < limite:
             time.sleep(0.3)
             self.pedir("Runtime.evaluate", expression="1")
+
+    def status(self) -> int:
+        """Resposta HTTP da página, sem contar propaganda e outros quadros."""
+        return self.respostas.get(self.quadro, 0)
 
     def avaliar(self, codigo: str) -> dict:
         r = self.pedir("Runtime.evaluate", expression=codigo,
