@@ -77,7 +77,7 @@ Depois de cada roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/au
 
 ## Vídeo com o avatar do HeyGen
 
-O `video.py` parte do áudio da narração e entrega o vídeo em `roteiros/AAAA-MM-DD/video/`. A Sibila aparece no gancho, na chamada, nas opiniões e no encerramento; no resto entram imagens ou a manchete, sempre com legendas. O vídeo é vertical (1080x1920) e sempre tem menos de 3 minutos, para entrar no YouTube como Short: narração acima de 175 s é encurtada e refeita sozinha e, se ainda passar, o vídeo não é feito. Só os trechos dela são cobrados pelo HeyGen (`fracao`, no bloco `VIDEO` do `config.py`).
+O `video.py` parte do áudio da narração e entrega o vídeo em `roteiros/AAAA-MM-DD/video/`. A Sibila aparece no gancho, na chamada, nas opiniões e no encerramento; logo depois da chamada, um balão sobre ela pede o like, sem parar a fala; no resto entram imagens ou a manchete, sempre com legendas. O vídeo é vertical (1080x1920) e sempre tem menos de 3 minutos, para entrar no YouTube como Short: narração acima de 175 s é encurtada e refeita sozinha e, se ainda passar, o vídeo não é feito. Só os trechos dela são cobrados pelo HeyGen (`fracao`, no bloco `VIDEO` do `config.py`).
 
 A API do HeyGen tem saldo próprio, separado do plano do site. Chave e saldo: app.heygen.com/developers/api. Permissões da chave: assets, videos, avatars e account.
 

@@ -99,10 +99,13 @@ narração" e não refaz nem perde o roteiro. O roteiro é sempre escrito para o
 Peter; voz com `genero: "f"` ou `apresentacao` passa por `adaptar()` (Claude),
 e `conferir_adaptacao()` recusa se números ou marcações mudarem ou se mais de
 25% do texto for trocado. Assim o mesmo roteiro pode ser comparado em várias
-vozes. A chamada (apresentação, data, quem sugeriu, like) é texto fixo:
+vozes. A chamada (apresentação, data, quem sugeriu) é texto fixo:
 `montar_chamada()` monta e a IA só marca o lugar com [CHAMADA]; a de cada voz
-troca a do Peter. Ela cita o ancap.si (domínio novo do Ricardo), mas a coleta
-de notícias continua em visaolibertaria.com (`fonte_url`). Grafias para a fala (ANCAPSÍ, "ancap ponto sí")
+troca a do Peter. Desde 23/12/2026 ela termina no nome
+de quem sugeriu: agradecimentos e pedido de like falado saíram porque tomam
+tempo demais em vídeo curto (pedido do Ricardo); o like é um balão na tela (ver
+Vídeo), e os pedidos à IA proíbem like falado. O ancap.si (domínio novo do
+Ricardo) só é citado quando a sugestão não tem autor. A coleta de notícias continua em visaolibertaria.com (`fonte_url`). Grafias para a fala (ANCAPSÍ, "ancap ponto sí")
 ficam em `PRONUNCIA` e só valem no áudio. A voz é opcional (pedido do Ricardo): o
 padrão do código é `masculina`, mas o config usa `feminina`, que o vídeo exige.
 A narradora é a Sibila Delfos, do canal ANCAPSI (escolha dele, 22/12/2026).
@@ -117,7 +120,11 @@ biblioteca (exigem plano pago na API) ou clone.
 Terceira etapa do canal de teste: áudio da narração → avatar no HeyGen (API v3)
 → montagem. O avatar é a parte cara, então a Sibila só aparece no gancho, na
 chamada, no encerramento e nos parágrafos de opinião (o Claude ordena, o
-programa enche até `fracao`; a opinião mais forte entra sempre). Os trechos dela
+programa enche até `fracao`; a opinião mais forte entra sempre). Ela também
+fica na tela de 3,5 a 8 s depois da chamada (`corte_like()`, até uma pausa da
+fala), para o balão "Deixe o seu like!" (`balao_like()`, desenhado no próprio
+.ass, 4 s, sem parar a fala). Se a chamada ainda falar em "like", o balão não
+entra; planos de vídeo antigos, sem a chave `like`, continuam sem ele. Os trechos dela
 vão num áudio só e o vídeo que volta é recortado; o som final é sempre o MP3
 original. Cortes em quadros inteiros, para imagem e som não se afastarem. O
 resto é a manchete com crédito e legendas (.ass; `desfazer_pronuncia` volta a

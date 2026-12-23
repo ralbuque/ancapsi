@@ -2,7 +2,8 @@
 """Vídeo dos roteiros do ANCAPSI: avatar do HeyGen + montagem.
 
 Parte do áudio que o narracao.py já gerou. O vídeo é vertical, para Shorts. Para cada roteiro:
-  1. escolhe onde a Sibila aparece: gancho, chamada, encerramento e, até
+  1. escolhe onde a Sibila aparece: gancho, chamada, os segundos seguintes
+     (com o balão que pede o like), encerramento e, até
      completar a "fracao" do vídeo, os parágrafos de opinião (o Claude aponta);
   2. junta só esses trechos em um áudio e manda para o HeyGen animar. É a
      parte cara, por isso o resto do vídeo não passa por lá;
@@ -81,6 +82,11 @@ LETRAS_LEGENDA = 44             # ~2 linhas
 FORMATO = "9:16"
 ANTECIPA = 0.1                  # corta um pouco antes de a frase começar
 CARTAO_MINIMO = 3.0             # manchete mais curta que isso vira avatar
+# balão que pede o like, logo depois da chamada. A Sibila continua na tela
+# nesse tempo: de LIKE_MINIMO a LIKE_MAXIMO segundos, até uma pausa da fala
+LIKE_TEXTO = "Deixe o seu like!"
+LIKE_SEGUNDOS = 4.0
+LIKE_MINIMO, LIKE_MAXIMO = 3.5, 8.0
 ESPERA_MAXIMA = 60 * 60         # segundos aguardando o HeyGen
 LIMITE_AUDIO = 32 * 1024 * 1024
 
@@ -284,10 +290,28 @@ class Produtor:
         if falado.split() != [w for w, _ in nar["palavras"]]:
             raise ErroVideo(f"{txt.name} mudou depois da narração; narre de "
                             "novo antes de fazer o vídeo")
-        pars, i = [], 0
+        voz = ncfg["vozes"].get(self.cfg["voz"], {})
+        apres, _ = narracao.preparar(voz.get("apresentacao")
+                                     or narracao.APRESENTACAO_NEUTRA, pron)
+        pars, i, chamada = [], 0, None
+        balao = None        # onde começa o trecho do balão; None = não está
+        com_balao = set()
         for texto in falado.split("\n\n"):
-            pars.append({"texto": texto, "ini": nar["palavras"][i][1]})
-            i += len(texto.split())
+            palavras = nar["palavras"][i:i + len(texto.split())]
+            i += len(palavras)
+            ate = nar["palavras"][i][1] if i < len(nar["palavras"]) \
+                else duracao
+            pos = 0
+            if balao is not None:
+                pos = corte_like(palavras, balao, ate)
+                com_balao.add(len(pars))
+                if pos or ate - balao >= LIKE_MINIMO:
+                    balao = None
+            for parte in filter(None, (palavras[:pos], palavras[pos:])):
+                pars.append({"texto": " ".join(w for w, _ in parte),
+                             "ini": parte[0][1]})
+            if chamada is None and texto.startswith(apres):
+                chamada, balao = len(pars) - 1, ate
         # tudo em quadros inteiros, para imagem e som não se afastarem
         fim = math.ceil(duracao * FPS)
         cortes = [0] + [round((x["ini"] - ANTECIPA) * FPS)
@@ -295,16 +319,11 @@ class Produtor:
         for x, a, b in zip(pars, cortes, cortes[1:]):
             x.update(ini=a, fim=b)
 
-        voz = ncfg["vozes"].get(self.cfg["voz"], {})
-        apres, _ = narracao.preparar(voz.get("apresentacao")
-                                     or narracao.APRESENTACAO_NEUTRA, pron)
-        chamada = next((k for k, x in enumerate(pars)
-                        if x["texto"].startswith(apres)), None)
         fracao = float(self.cfg["fracao"])
         if fracao >= 1:
             dela = set(range(len(pars)))
         else:
-            dela = {0, len(pars) - 1} | ({chamada} - {None})
+            dela = {0, len(pars) - 1} | ({chamada} - {None}) | com_balao
             meio = [k for k in range(len(pars)) if k not in dela]
             for n, k in enumerate(self._opinioes(pars, meio) if meio else []):
                 soma = sum(pars[j]["fim"] - pars[j]["ini"]
@@ -323,9 +342,13 @@ class Produtor:
                 juntos[-1]["fim"] = x["fim"]
             else:
                 juntos.append(dict(x))
+        # roteiro antigo ainda pede o like na fala: não pede de novo na tela
+        pede = chamada is not None and not re.search(
+            r"\blike\b", pars[chamada]["texto"], re.I)
         return {"trechos": juntos, "cortes": cortes,
                 "chamada": pars[chamada]["ini"] if chamada is not None
-                else None}
+                else None,
+                "like": pars[chamada]["fim"] if pede else None}
 
     def _opinioes(self, pars: list, meio: list) -> list:
         """Parágrafos do meio, do mais opinativo para o menos."""
@@ -504,12 +527,21 @@ class Produtor:
             evento(t["ini"], t["fim"], "Manchete", limpo(pauta["titulo"]))
         if est["chamada"] is not None:
             a = est["chamada"] + FPS // 2
-            b = min(a + 7 * FPS, fim)
+            b = min(a + 7 * FPS, est.get("like") or fim)
             evento(a, b, "Faixa", r"{\fad(250,250)\pos(80,1120)\p1}"
                    r"m 0 0 l 12 0 12 130 0 130{\p0}", 0)
             evento(a, b, "Nome", r"{\fad(250,250)\pos(115,1115)}"
                    + limpo(self.cfg["nome"]) + r"\N{\fs42\b0}"
                    + limpo(self.cfg["canal"]))
+        if est.get("like") is not None:     # planos antigos não têm
+            a = est["like"]
+            # some antes de a imagem trocar
+            b = min([a + round(LIKE_SEGUNDOS * FPS), fim]
+                    + [t["fim"] for t in est["trechos"]
+                       if t["ini"] <= a < t["fim"]])
+            if b - a >= 2 * FPS:
+                for camada, (estilo, texto) in enumerate(balao_like(), 2):
+                    evento(a, b, estilo, texto, camada)
         cortes = sorted({*est["cortes"], *(c["ini"] for c in cenas)})
         for ini, ate, texto in legendar(plano["palavras"], pron, cortes):
             evento(ini, ate, "Legenda", limpo(texto))
@@ -761,6 +793,48 @@ def limpo(texto: str) -> str:
             .replace("\n", " "))
 
 
+def corte_like(palavras: list, ini: float, ate: float) -> int:
+    """Quantas palavras deste parágrafo ficam com a Sibila na tela, para o
+    balão do like, que começou em "ini": até o fim de uma frase, senão uma
+    vírgula, senão qualquer palavra. 0 = o parágrafo todo, por ser curto."""
+    bons = [k for k in range(1, len(palavras))
+            if LIKE_MINIMO <= palavras[k][1] - ini <= LIKE_MAXIMO
+            and ate - palavras[k][1] >= CARTAO_MINIMO]
+    for fim in (r"[.!?…][\"”']?$", r"[,;:]$", ""):
+        for k in bons:
+            if re.search(fim, palavras[k - 1][0]):
+                return k
+    return 0
+
+
+def balao_like() -> list:
+    """[(estilo, texto .ass)] do balão: ela "fala" o pedido sem gastar tempo.
+    Fica entre o queixo e a legenda. Tudo é desenho do próprio .ass, porque
+    emoji depende das fontes do servidor."""
+    x, y = 540, 1140            # centro do corpo do balão, de 720x170
+    # canto superior esquerdo em 0,70: a ponta sobe até 0
+    corpo = ("m 60 70 l 330 70 l 372 0 l 410 70 l 660 70 "
+             "b 693 70 720 97 720 130 l 720 180 b 720 213 693 240 660 240 "
+             "l 60 240 b 27 240 0 213 0 180 l 0 130 b 0 97 27 70 60 70")
+    # mão com o polegar para cima, 100x100
+    mao = ("m 0 44 l 22 44 l 22 100 l 0 100 "
+           "m 30 46 l 50 8 b 53 0 68 2 68 16 l 64 38 l 90 38 "
+           "b 100 38 102 50 95 54 b 101 59 99 69 92 71 b 96 77 93 85 86 86 "
+           "b 89 93 84 100 76 100 l 44 100 b 37 100 30 96 30 90")
+    pulo = r"\fscx70\fscy70\t(0,130,\fscx106\fscy106)" \
+           r"\t(130,220,\fscx100\fscy100)"
+    # a mão balança duas vezes, para chamar o olho
+    aceno = "".join(rf"\t({t},{t + 150},\frz{g})" for t, g in
+                    ((500, 14), (650, -8), (800, 14), (950, 0)))
+    return [
+        ("Balao", rf"{{\an5\pos({x},{y - 35})\fad(100,200){pulo}\p1}}"
+                  rf"{corpo}{{\p0}}"),
+        ("Mao", rf"{{\an5\pos({x - 265},{y - 4})\fad(180,200){aceno}\p1}}"
+                rf"{mao}{{\p0}}"),
+        ("Like", rf"{{\an5\pos({x + 50},{y})\fad(180,200)}}"
+                 + limpo(LIKE_TEXTO))]
+
+
 def desfazer_pronuncia(palavras: list, pronuncia: dict) -> list:
     """Volta a grafia normal na legenda: "visão libertaria ponto com" é só
     para a voz. O grupo vira uma palavra, no tempo da primeira."""
@@ -839,6 +913,12 @@ Style: Nome,FONTE,68,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
 0,0,1,3,1,7,0,0,0,1
 Style: Fonte,FONTE,30,&H00FFFFFF,0,&H60000000,&H80000000,0,0,0,0,100,100,\
 0,0,3,10,0,1,34,200,{A - JANELA_Y - JANELA_A + 14},1
+Style: Balao,FONTE,20,&H00FFFFFF,0,&H00FFFFFF,&H90000000,0,0,0,0,100,100,\
+0,0,1,0,5,7,0,0,0,1
+Style: Mao,FONTE,20,&H00E06A1A,0,&H00000000,&H80000000,0,0,0,0,100,100,\
+0,0,1,0,0,7,0,0,0,1
+Style: Like,FONTE,64,&H001F1510,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
+0,0,1,0,0,7,0,0,0,1
 Style: Faixa,FONTE,20,&H0000D7FF,0,&H00000000,&H80000000,0,0,0,0,100,100,\
 0,0,1,0,0,7,0,0,0,1
 
