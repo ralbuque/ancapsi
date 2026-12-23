@@ -26,6 +26,9 @@ Para trocar uma imagem, ponha outra com o mesmo número na pasta; para voltar
 Chave grátis do Openverse, uma vez só:
   python imagens.py registrar seu@email.com   pede a chave e mostra na tela
   python imagens.py conferir                  diz se ela já está valendo
+
+Testar a foto de uma notícia, sem gastar nada:
+  python imagens.py pagina https://...
 """
 import argparse
 import base64
@@ -45,6 +48,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+import pagina
 import roteiros
 
 PADROES = {
@@ -56,7 +60,7 @@ PADROES = {
     "modelo_ia": "gemini-3.1-flash-lite-image",
     "max_ia": 4,                # ilustrações por vídeo; 0 = nenhuma
     "segundos": 7,              # duração média de cada imagem
-    "navegador": "",            # vazio = acha o Edge ou o Chrome
+    "navegador": "",            # vazio = Brave, se houver; senão Edge ou Chrome
     "contato": "",              # e-mail ou site; o Wikimedia pede, é opcional
 }
 # US$ por ilustração em 1K (ai.google.dev/gemini-api/docs/pricing, out/2026)
@@ -89,6 +93,9 @@ ESTILO_IA = (
     "logos or real people. Scene: ")
 
 
+PERFIL_BRAVE = Path(__file__).resolve().parent / "brave_perfil"
+
+
 class ErroImagem(Exception):
     pass
 
@@ -107,6 +114,8 @@ class Buscador:
         self.cfg = {**PADROES, **(cfg or {})}
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self.custo = 0.0        # só o Gemini; o Claude soma no gerador
+        self._publico = {}      # url: título declarado pela página aberta
+        self._sem_listas = False    # o Brave não baixou as listas
         self._ficha = None      # acesso ao Openverse e quando vence
 
     def p(self, msg: str) -> None:
@@ -579,29 +588,75 @@ class Buscador:
                           f"Pexels: {f['url']}"} for f in fotos]
 
     def _pagina(self, url: str) -> dict:
-        """Foto do alto da página, com o navegador do servidor."""
+        """Foto da página a partir da manchete, com o navegador do servidor.
+        None se a página não servir: aí entra o cartão."""
         site = (urlparse(url).hostname or "").removeprefix("www.")
         self.p(f"  fotografando a página: {url}")
-        navegador = achar_navegador(self.cfg["navegador"])
-        if not navegador:
+        opcoes = list(dict.fromkeys(filter(None, (
+            "" if self.cfg["navegador"] else achar_brave(),
+            achar_navegador(self.cfg["navegador"])))))
+        if not opcoes:
             self.p("    AVISO: não achei o Edge nem o Chrome; preencha "
                    "IMAGENS[\"navegador\"] no config.py")
             return None
         if not endereco_publico(url):
             self.p("    AVISO: endereço inválido ou fora do ar")
             return None
-        # página de celular, com letra legível no vídeo vertical
-        dados, amostra = self._fotografar(navegador, url, "540,1200")
+        dados = None
+        for navegador in opcoes:
+            nome = Path(navegador).stem
+            fixo = PERFIL_BRAVE if "brave" in nome.lower() else None
+            if fixo and not pagina.tem_listas(fixo) and not self._sem_listas:
+                self.p("    primeira vez com o Brave: espero até "
+                       f"{pagina.ESPERA_LISTAS // 60} min ele baixar as "
+                       "listas de propaganda")
+            try:
+                dados, info = pagina.fotografar(
+                    navegador, url, None if self._sem_listas else fixo)
+            except (pagina.ErroPagina, OSError) as e:
+                self.p(f"    AVISO: {nome}: {e}")
+                continue
+            finally:
+                if fixo and not self._sem_listas \
+                        and not pagina.tem_listas(fixo):
+                    self._sem_listas = True     # não espera de novo hoje
+                    self.p("    AVISO: o Brave não baixou as listas; a "
+                           "propaganda pode aparecer")
+            if info.get("titulo") or url not in self._publico:
+                self._publico[url] = info
+            if dados:
+                self.p(f"    fotografada com: {nome}")
+                break
+            self.p(f"    AVISO: {nome}: página descartada: {info['motivo']}")
         if not dados:
+            return None
+        self.p(f"    manchete a {info['topo']:.0f} pontos do alto; a foto "
+               f"começa nela: {info['texto'][:80]}")
+        amostra = self._reduzir(dados)
+        if not amostra:
             return None
         return {"tipo": "página", "id": url, "dados": dados,
                 "amostra": amostra, "rotulo": f"página de {site}",
                 "credito": f"Fonte: {site}", "fonte": ""}
 
-    def _fotografar(self, navegador: str, url: str, janela: str) -> tuple:
-        """(imagem, miniatura para o Claude), ou (None, None)."""
+    def _reduzir(self, dados: bytes) -> bytes:
+        """Miniatura para o Claude ver, ou None."""
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            foto = Path(tmp) / "pagina.png"
+            foto, menor = Path(tmp) / "foto.png", Path(tmp) / "menor.jpg"
+            foto.write_bytes(dados)
+            subprocess.run(["ffmpeg", "-y", "-nostdin", "-loglevel", "error",
+                            "-i", str(foto), "-vf", "scale=960:-2",
+                            str(menor)], capture_output=True)
+            if menor.exists():
+                self.p(f"    ok, {len(dados) / 1024:.0f} KB")
+                return menor.read_bytes()
+        self.p("    AVISO: a foto saiu com defeito")
+        return None
+
+    def _fotografar(self, navegador: str, url: str, janela: str) -> tuple:
+        """Foto do cartão: (imagem, miniatura), ou (None, None)."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            foto = Path(tmp) / "cartao.png"
             cmd = [navegador, "--headless=new", f"--screenshot={foto}",
                    f"--window-size={janela}",
                    "--force-device-scale-factor=2",
@@ -616,23 +671,11 @@ class Buscador:
             except (OSError, subprocess.TimeoutExpired) as e:
                 self.p(f"    AVISO: o navegador falhou ({type(e).__name__})")
             if not foto.exists():
-                self.p("    AVISO: a página não abriu")
+                self.p("    AVISO: o cartão não abriu")
                 return None, None
-            # só o alto, que é o que o vídeo mostra; a sobra deixa a página
-            # rolar. Avisos de cookies costumam ficar embaixo, fora do corte
-            alto = Path(tmp) / "alto.png"
-            menor = Path(tmp) / "menor.jpg"     # para o Claude ver
-            subprocess.run(["ffmpeg", "-y", "-nostdin", "-loglevel", "error",
-                            "-i", str(foto), "-filter_complex",
-                            "crop=iw:min(ih\\,iw*5/4):0:0,split[a][b];"
-                            "[b]scale=960:-2[c]", "-map", "[a]", str(alto),
-                            "-map", "[c]", str(menor)], capture_output=True)
-            if not (alto.exists() and menor.exists()):
-                self.p("    AVISO: a foto da página saiu com defeito")
-                return None, None
-            dados, amostra = alto.read_bytes(), menor.read_bytes()
-        self.p(f"    ok, {len(dados) / 1024:.0f} KB")
-        return dados, amostra
+            dados = foto.read_bytes()
+        amostra = self._reduzir(dados)
+        return (dados, amostra) if amostra else (None, None)
 
     def _cartao(self, url: str) -> dict:
         """Tela com a manchete e o nome do jornal, para quando a página é só
@@ -645,8 +688,13 @@ class Buscador:
         try:
             jornal, titulo, data = manchete(self._baixar(url))
         except ErroImagem as e:
-            self.p(f"    AVISO: sem cartão de {site}: {e}")
-            return None
+            self.p(f"    AVISO: {site} não respondeu ao pedido direto: {e}")
+            jornal = titulo = data = ""
+        if not titulo:              # o que o navegador conseguiu ler
+            info = self._publico.get(url) or {}
+            jornal = (info.get("jornal") or "")[:60]
+            titulo = (info.get("titulo") or "")[:200]
+            data = dia_br(info.get("data") or "")
         if not titulo:
             self.p(f"    AVISO: sem cartão de {site}: página sem título")
             return None
@@ -823,10 +871,13 @@ def manchete(pagina: bytes) -> tuple:
             r"([\w:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag)}
         nome = (attrs.get("property") or attrs.get("name") or "").lower()
         metas.setdefault(nome, roteiros._limpar(attrs.get("content", "")))
-    dia = re.match(r"(\d{4})-(\d\d)-(\d\d)",
-                   metas.get("article:published_time", ""))
     return (metas.get("og:site_name", "")[:60], metas.get("og:title", "")[:200],
-            "/".join(reversed(dia.groups())) if dia else "")
+            dia_br(metas.get("article:published_time", "")))
+
+
+def dia_br(iso: str) -> str:
+    dia = re.match(r"(\d{4})-(\d\d)-(\d\d)", iso)
+    return "/".join(reversed(dia.groups())) if dia else ""
 
 
 def endereco_publico(url: str) -> bool:
@@ -852,7 +903,16 @@ def achar_navegador(escolhido: str = "") -> str:
             if exe.exists():
                 return str(exe)
     return next(filter(None, map(shutil.which, (
-        "msedge", "google-chrome", "chromium"))), "")
+        "msedge", "google-chrome", "chromium"))), "") or achar_brave()
+
+
+def achar_brave() -> str:
+    for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        exe = (Path(os.environ.get(var) or "?")
+               / r"BraveSoftware\Brave-Browser\Application\brave.exe")
+        if exe.exists():
+            return str(exe)
+    return shutil.which("brave-browser") or ""
 
 
 # nas laterais, folga para o movimento; embaixo, para o crédito
@@ -914,7 +974,8 @@ fato, ou uma foto antiga que pareça ser do acontecimento;
 não pelo rosto;
 - que ligue alguém reconhecível de banco de fotos a crime, doença ou acusação;
 - de página que não abriu direito: erro, verificação de robô, aviso cobrindo \
-o texto, propaganda no lugar da matéria, ou sem a manchete legível;
+o texto, propaganda no lugar da matéria, quase toda em branco, ou sem a \
+manchete legível;
 - violenta, sensual, borrada ou com marca-d'água.
 
 Não use a mesma foto em duas cenas. Em "motivo", explique em poucas palavras.
@@ -949,6 +1010,8 @@ def main() -> int:
     sub.add_parser("registrar", help="pede a chave grátis do Openverse"
                    ).add_argument("email")
     sub.add_parser("conferir", help="diz se a chave está valendo")
+    sub.add_parser("pagina", help="fotografa uma notícia, para testar"
+                   ).add_argument("url")
     args = ap.parse_args()
 
     class Tela:                 # sem Claude nem log.txt nestes comandos
@@ -959,6 +1022,16 @@ def main() -> int:
         if args.acao == "registrar":
             b.registrar(args.email)
             return 0
+        if args.acao == "pagina":
+            pasta = roteiros.SAIDA_DIR / "amostras"
+            pasta.mkdir(parents=True, exist_ok=True)
+            achados = [x for x in (b._pagina(args.url), b._cartao(args.url))
+                       if x]
+            for x in achados:
+                nome = "cartao.png" if x["tipo"] == "cartão" else "pagina.png"
+                (pasta / nome).write_bytes(x["dados"])
+                b.p(f"veja em {pasta / nome}")
+            return 0 if achados else 1
         return 0 if b.conferir() else 1
     except ErroImagem as e:
         b.p(f"FALHOU: {e}")

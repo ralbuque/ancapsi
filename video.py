@@ -75,6 +75,8 @@ L, A, FPS = 1080, 1920, 30
 JANELA_L, JANELA_A = imagens.JANELA_L, imagens.JANELA_A
 SOBRA_L, SOBRA_A = imagens.SOBRA_L, imagens.SOBRA_A
 JANELA_Y = 470
+PARADA = 3 * FPS                # a manchete fica parada antes de a página rolar
+FAIXA_CREDITO = 60              # sob a página, para o crédito não cobrir o texto
 LEGENDA_Y = 1300
 LETRAS_LEGENDA = 44             # ~2 linhas
 FORMATO = "9:16"
@@ -750,10 +752,11 @@ def filtro_imagem(cena: dict, entrada: int, quadros: int, n: int) -> str:
     rola para baixo; as outras andam para um lado, alternando."""
     w, h = cena["medidas"]
     ini = f"[{entrada}:v]format=gbrp,setsar=1,"
+    alt = JANELA_A - (FAIXA_CREDITO if cena["tipo"] == "página" else 0)
     if cena["tipo"] == "página":
-        fc = (f"{ini}scale={JANELA_L}:{JANELA_A}:force_original_aspect_ratio="
+        fc = (f"{ini}scale={JANELA_L}:{alt}:force_original_aspect_ratio="
               f"increase,crop={JANELA_L}:ih:(iw-ow)/2:0")
-        x, y = "0", f"min(floor(n/2)\\,ih-{JANELA_A})"
+        x, y = "0", f"min(floor(max(n-{PARADA}\\,0)/2)\\,ih-{alt})"
     else:
         cheia = (f"scale={SOBRA_L}:{SOBRA_A}:force_original_aspect_ratio="
                  f"increase,crop={SOBRA_L}:{SOBRA_A}:(iw-ow)/2:(ih-oh)/3")
@@ -773,7 +776,7 @@ def filtro_imagem(cena: dict, entrada: int, quadros: int, n: int) -> str:
     # yuv444 no recorte: com 420 ele só andaria de 2 em 2 pontos
     return (f"{fc},scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,"
             f"loop=loop={quadros}:size=1,settb=1/{FPS},setpts=N,"
-            f"fps={FPS},crop={JANELA_L}:{JANELA_A}:{x}:{y}:exact=1,"
+            f"fps={FPS},crop={JANELA_L}:{alt}:{x}:{y}:exact=1,"
             f"format=yuv420p,pad={L}:{A}:0:{JANELA_Y}:color=0x10151F,setsar=1,"
             f"trim=end_frame={quadros}[s{n}]")
 
@@ -909,7 +912,7 @@ Style: Credito,FONTE,40,&H00C8BEB4,0,&H00000000,&H80000000,0,0,0,0,100,100,\
 Style: Nome,FONTE,68,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,\
 0,0,1,3,1,7,0,0,0,1
 Style: Fonte,FONTE,30,&H00FFFFFF,0,&H60000000,&H80000000,0,0,0,0,100,100,\
-0,0,3,10,0,1,34,200,{A - JANELA_Y - JANELA_A + 28},1
+0,0,3,10,0,1,34,200,{A - JANELA_Y - JANELA_A + 14},1
 Style: Balao,FONTE,20,&H00FFFFFF,0,&H00FFFFFF,&H90000000,0,0,0,0,100,100,\
 0,0,1,0,5,7,0,0,0,1
 Style: Mao,FONTE,20,&H00E06A1A,0,&H00000000,&H80000000,0,0,0,0,100,100,\

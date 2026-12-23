@@ -179,6 +179,13 @@ Jornal fechado para assinantes: `_cartao()` monta a tela com o título público
 do O Globo (12.2 e 15.2) proíbem acesso automatizado e publicação.
 A página é fotografada em 540 px com escala 2 (layout de celular, letra legível)
 e cortada no alto, o que também tira avisos de cookies do rodapé.
+Foto da página (`pagina.py`): comanda o navegador por DevTools (WebSocket próprio,
+sem biblioteca), acha a manchete e fotografa a partir dela, porque muitos jornais
+põem propaganda e menu antes. Manchete ausente ou coberta por aviso = página
+descartada, entra o cartão. Não esconder avisos nem disfarçar o navegador. O
+Brave, se instalado, vai primeiro e bloqueia propaganda; o perfil dele é fixo
+(`brave_perfil/`), porque as listas de bloqueio são baixadas para lá depois de
+abrir. Testar sem gastar: `python imagens.py pagina <link>`.
 O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 ## Envio ao YouTube (`envio.py`, bloco `YOUTUBE`)

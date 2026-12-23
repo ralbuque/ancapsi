@@ -30,6 +30,7 @@ shorts/
 guests/
 acervo/
 roteiros/
+brave_perfil/
 *.ts
 *.mp4
 __pycache__/
