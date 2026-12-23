@@ -281,7 +281,7 @@ IMAGENS = {
     "gemini_key": "",           # ilustrações, paga: aistudio.google.com/apikey
     "max_ia": 4,                # ilustrações por vídeo, US$ 0,034 cada
     "segundos": 7,              # duração média de cada imagem
-    "navegador": "",            # vazio = acha o Edge ou o Chrome sozinho
+    "navegador": "",            # vazio = Brave, se instalado; senão Edge ou Chrome
     "contato": "",              # opcional: site ou e-mail enviado ao Wikimedia
 }
 
