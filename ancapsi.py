@@ -26,6 +26,7 @@ Requisitos no Windows: Python 3.9+, ffmpeg.exe e yt-dlp.exe no PATH,
 e "pip install faster-whisper" para as legendas. Veja o README.md.
 """
 
+import atexit
 import itertools
 import json
 import os
@@ -360,9 +361,45 @@ def kill_stream() -> None:
 LOG_FILE = BASE_DIR / "log.txt"
 
 
+# No Windows, clicar na janela do console inicia uma seleção de texto, e todo
+# print() fica parado até alguém apertar uma tecla. Só esta thread escreve na
+# janela: se ela parar, o programa continua e o log.txt segue completo.
+_console_q = queue.Queue(maxsize=2000)
+
+
+def _console_writer() -> None:
+    while True:
+        line = _console_q.get()
+        try:
+            print(line, flush=True)
+        except (OSError, ValueError):
+            pass
+        finally:
+            _console_q.task_done()
+
+
+def _console_drain(limit: float = 2.0) -> None:
+    """Na saída, dá tempo de as últimas linhas aparecerem, sem prender."""
+    end = time.monotonic() + limit
+    while _console_q.unfinished_tasks and time.monotonic() < end:
+        time.sleep(0.01)
+
+
+threading.Thread(target=_console_writer, daemon=True, name="console").start()
+atexit.register(_console_drain)
+
+
+def console(line: str) -> None:
+    """Escreve na janela sem nunca esperar por ela."""
+    try:
+        _console_q.put_nowait(line)
+    except queue.Full:
+        pass        # janela parada há muito tempo: a linha está no log.txt
+
+
 def log(msg: str) -> None:
     line = f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {msg}"
-    print(line, flush=True)
+    console(line)
     try:
         if LOG_FILE.exists() and LOG_FILE.stat().st_size > 5_000_000:
             LOG_FILE.replace(LOG_FILE.with_suffix(".old.txt"))  # rotação
@@ -428,7 +465,7 @@ def notify(subject: str, body: str) -> list:
                 srv.send_message(m)
             sent.append("e-mail")
         except Exception as e:      # noqa: BLE001 — sem log() (recursão)
-            print(f"[alerta] e-mail falhou: {e}", flush=True)
+            console(f"[alerta] e-mail falhou: {e}")
     tok, chat = ALERTS.get("telegram_bot_token"), ALERTS.get("telegram_chat_id")
     if tok and chat:
         try:
@@ -444,8 +481,8 @@ def notify(subject: str, body: str) -> list:
             sent.append("Telegram")
         except Exception as e:      # noqa: BLE001
             # a URL da API contém o token: não pode ir para o console
-            print("[alerta] telegram falhou: "
-                  + str(e).replace(tok, "***"), flush=True)
+            console("[alerta] telegram falhou: "
+                    + str(e).replace(tok, "***"))
     return sent
 
 
@@ -484,7 +521,7 @@ def health_check() -> None:
                 "enquanto vídeos continuam sendo processados — confira o "
                 "cookie substack.sid (ver 'ERRO no Substack' no log.txt).")
     except Exception as e:      # noqa: BLE001
-        print(f"[alerta] health_check: {e}", flush=True)
+        console(f"[alerta] health_check: {e}")
 
 
 # Prioridades (Windows): a transmissão roda ACIMA do normal e todo o
