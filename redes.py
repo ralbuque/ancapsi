@@ -437,9 +437,11 @@ class Publicador:
         if not espera:
             return []
         e = envio.Enviador(envio.configuracao(), self.g)
-        itens = e.api("GET", f"{envio.API}/videos", params={
-            "part": "snippet,status", "id": ",".join(list(espera)[:50])}
-            ).json().get("items") or []
+        ids, itens = list(espera), []
+        for i in range(0, len(ids), 50):    # o YouTube aceita 50 por pedido
+            itens += e.api("GET", f"{envio.API}/videos", params={
+                "part": "snippet,status", "id": ",".join(ids[i:i + 50])}
+                ).json().get("items") or []
         return [(espera[i["id"]], i["snippet"]["title"]) for i in itens
                 if i["status"].get("privacyStatus") == "public"]
 

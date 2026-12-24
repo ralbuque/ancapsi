@@ -72,13 +72,21 @@ artigo Substack → registra p/ resumo do dia. `mark_posted` ANTES de postar
 
 Primeira etapa do canal de teste feito por IA. O watcher chama
 `detect_roteiros()` a cada ciclo; na hora, a geração roda em thread própria
-(`roteiros`), para não atrasar a distribuição. Etapas: listagem do Visão
-Libertária → escolha (3 + 2 reservas) → checagem com busca na web (dossiê com
+(`roteiros`), para não atrasar a distribuição. Desde 24/12/2026 são 10 vídeos por
+dia em horários espalhados (`horarios`, pedido do Ricardo), no fuso de
+`CLOCK_UTC_OFFSET`: o relógio do servidor está 5 h atrás de Brasília. O horário é
+o de estar pronto no YouTube: começa `antecedencia` (30 min) antes, porque cada
+vídeo levou de 14 a 19 min. Cada horário faz UM vídeo do começo ao fim, com pauta
+escolhida na hora. `hora` e `quantidade`, ainda escritos no config.py do servidor,
+são ignorados. Etapas: listagem do Visão Libertária → escolha (1 + 3 reservas) → checagem com busca na web (dossiê com
 VEREDITO) → rascunho → revisão contra os 9 roteiros anteriores → encurta até
 2x se passar de `max_palavras` → `.md` + `.json` em `roteiros/<data>/` +
 `notify()`. O `.json` é a entrada das próximas etapas (voz, avatar, imagens).
-`roteiros/estado.json` guarda o progresso do dia e as URLs usadas: queda da
-API retoma de onde parou, máx. 3 tentativas/dia, com 30 min de intervalo.
+`roteiros/estado.json` guarda a situação de cada horário (`dia.vagas`) e as URLs
+usadas: queda da API retoma de onde parou, máx. 3 tentativas por horário, com 30
+min de intervalo; o horário seguinte não espera. Horário com mais de `TOLERANCIA`
+(60 min) de atraso é pulado de propósito, para religar o programa não gerar tudo
+(e cobrar) de uma vez. `python ancapsi.py roteiros` faz um avulso.
 Trava de arquivo impede loop e comando manual ao mesmo tempo. Se o layout do
 site mudar, `extrair_noticias` devolve vazio e sai um ERRO. Ricardo quer
 prints de cada passo: usar `self.p()`. O exemplo aprovado é longo de propósito
@@ -168,7 +176,7 @@ imagem do ElevenLabs exige o plano Pro; ele tem o Creator, por isso o Gemini.
 Banco de fotos: o Pexels parou de dar chaves (12/2026); Pixabay e Unsplash
 pedem uso humano, não automático, e o Pixabay ainda veta contexto político;
 por isso o Openverse. Chave com e-mail não confirmado vale igual a anônimo: 10
-buscas/dia por IP, então o programa usa 3 por vídeo. A confirmação deles falha
+buscas/dia por IP, então o programa usa 1 por vídeo. A confirmação deles falha
 às vezes ("Invalid verification code", issue 5613 do WordPress/openverse).
 O Commons responde "Search is currently too busy" com frequência (servidor de
 nuvem): não é defeito, é `Ocupado`. O programa espera, tenta a categoria de mesmo
@@ -232,6 +240,8 @@ função cai no perfil principal quando falta a chave. Uma chamada por rede;
 repetida sozinha (só com `--de-novo`). Vai com `isAIGenerated` nas três redes; o
 rótulo não pode ser posto depois. Créditos das fotos entram no texto do
 Instagram e do TikTok; no X vai só o título (o crédito já aparece na tela).
+Posts por conta em 24 h: Instagram 50, TikTok uns 15 (varia por conta e soma tudo
+que sai pela API; o canal principal já bateu nele): 10 por dia cabem.
 Limites conferidos em 12/2026: Instagram 15 min, TikTok 10 min, X 2min20s sem
 Premium (com Premium e plano Business da Ayrshare, `longVideo`; ele vai assinar). Desde 31/03/2026 a Ayrshare exige um app próprio para o X, OAuth 2.0
 (um por conta Ayrshare). Segundo a Ayrshare, o X desliga o OAuth 1.0a em
