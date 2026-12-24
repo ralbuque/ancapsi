@@ -28,6 +28,7 @@ import sys
 import time
 from pathlib import Path
 
+import ayr_resposta
 import envio
 import roteiros
 import video
@@ -263,18 +264,17 @@ class Publicador:
             j = None
         if not isinstance(j, dict):
             raise RespostaPerdida(f"HTTP {r.status_code}, resposta ilegível")
-        posts = [x for x in j.get("postIds") or []
+        res = ayr_resposta.ler(j)
+        posts = [x for x in res["postIds"]
                  if x.get("platform") == NA_AYRSHARE[rede]
                  and x.get("status") == "success"]
         if posts:
-            return {"ayrshare_id": j.get("id"), "id": posts[0].get("id"),
+            return {"ayrshare_id": res["id"], "id": posts[0].get("id"),
                     "url": posts[0].get("postUrl") or ""}
-        erros = j.get("errors") or []
-        if erros or j.get("status") == "error":
-            raise ErroRedes("; ".join(str(e.get("message", e)) if
-                                      isinstance(e, dict) else str(e)
-                                      for e in erros)[:400]
-                            or str(j.get("message") or j)[:400])
+        if res["errors"]:
+            raise ErroRedes("; ".join(str(e["message"])
+                                      for e in res["errors"])[:400])
+        self.p(f"  resposta da Ayrshare: {ayr_resposta.para_log(j)}")
         raise RespostaPerdida(f"HTTP {r.status_code}, resposta inesperada")
 
     def _acompanhar(self, feito: dict) -> None:
@@ -292,7 +292,7 @@ class Publicador:
             except ErroRedes as e:
                 self.p(f"  não consegui acompanhar o TikTok: {e}")
                 return
-            for x in j.get("postIds") or []:
+            for x in ayr_resposta.ler(j)["postIds"]:
                 if x.get("platform") == "tiktok":
                     feito.update(id=x.get("id"), url=x.get("postUrl") or "")
         if feito.get("id") == "failed":
