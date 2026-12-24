@@ -48,7 +48,9 @@ projeto nasceu como "TV ANCAPSU", live 24/7, e virou o hub de distribuição) ro
   600 s lista os 5 shorts mais recentes do Palácio Assombrado; short novo →
   baixa como está (sem legenda/corte) → X (`x_post_file`, texto = título,
   sem reply) + Ayrshare (instagram/facebook-reels/tiktok, legenda = título,
-  `ayrshare_api_key` = API key da conta Ayrshare separada do Palácio;
+  desde 24/12/2026 o Palácio é um perfil da conta principal, com
+  `ayrshare_profile_key`; a segunda conta foi cancelada. `ayrshare_api_key` só
+  serve para OUTRA conta Ayrshare;
   `Profile-Key` só para perfis dentro da MESMA conta — API key de outra
   conta como Profile-Key dá 403). Estado em
   `titles.json["short_repost"]` {seen, posted}; na 1ª execução só registra
@@ -247,6 +249,11 @@ Premium (com Premium e plano Business da Ayrshare, `longVideo`; ele vai assinar)
   num perfil da conta Business; o cabeçalho `Profile-Key` vai em todas as
   chamadas); YouTube em chamada SEPARADA de instagram/tiktok
   (título ≤80 chars, a Ayrshare anexa #Shorts; visibility public!).
+  Com `Profile-Key`, o POST /post responde dentro da lista `posts`; sem ele, no
+  primeiro nível. Ler sempre com `ayr_resposta.ler()`, que aceita os dois: até
+  24/12/2026 o programa só lia o primeiro nível, e o canal principal ficou sem o
+  1º comentário e com erros registrados como "publicado". Só conta como publicada
+  a rede que vier em `postIds` com "success".
   Comentário TikTok falha (restrição da plataforma) — aviso esperado.
 - **Substack**: cookie `substack.sid` (login/senha cai em captcha no VPS).
   Cliente próprio: POST /api/v1/drafts (ProseMirror; links via marks),

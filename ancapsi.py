@@ -1426,6 +1426,7 @@ def ayrshare_post(video_path: Path, caption: str, comment: str,
     Sem profile_key, usa AYRSHARE_PROFILE_KEY (perfil das contas do canal
     principal); vazio = perfil principal da conta."""
     import requests
+    import ayr_resposta
     hdr = {"Authorization": f"Bearer {api_key or AYRSHARE_API_KEY}"}
     pk = profile_key or ("" if api_key else AYRSHARE_PROFILE_KEY)
     if pk:
@@ -1487,17 +1488,20 @@ def ayrshare_post(video_path: Path, caption: str, comment: str,
             j3 = r3.json()
         except ValueError:
             j3 = {}
-        ok_plats = [x.get("platform") for x in (j3.get("postIds") or [])
+        res = ayr_resposta.ler(j3)
+        ok_plats = [str(x.get("platform")) for x in res["postIds"]
                     if x.get("status") == "success"]
-        for err in (j3.get("errors") or []):
+        for err in res["errors"]:
             log(f"ERRO Ayrshare ({err.get('platform', '?')}): "
                 f"{str(err.get('message', err))[:250]}")
-        if not r3.ok and not ok_plats:
-            if not j3.get("errors"):
-                log(f"ERRO Ayrshare ({'/'.join(plats)}): {r3.text[:300]}")
+        if not ok_plats:
+            if not res["errors"]:
+                log(f"ERRO Ayrshare ({'/'.join(plats)}): publicação não "
+                    f"confirmada, HTTP {r3.status_code}: "
+                    + (ayr_resposta.para_log(j3) if j3 else r3.text[:300]))
             continue
-        pid = j3.get("id")
-        log(f"Ayrshare: publicado em {', '.join(ok_plats or plats)} (id {pid}).")
+        pid = res["id"]
+        log(f"Ayrshare: publicado em {', '.join(ok_plats)} (id {pid}).")
         if comment and pid:
             _comment(pid, "/".join(plats))
 
