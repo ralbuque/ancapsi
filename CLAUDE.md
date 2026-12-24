@@ -291,6 +291,12 @@ base de exemplos para o gerador de roteiros. Só texto, teto `ACERVO_MAX_MB`
   badge normaliza; multilinha do FFmpeg 9 espaça demais → uma drawtext por
   linha com y explícito; %{localtime} tem escaping frágil → relógio via
   arquivos data.txt/hora.txt (fuso convertido em Python, UTC-3 fixo).
+- **Clique na janela do console**: a Edição Rápida do Windows inicia uma
+  seleção e todo `print()` para até alguém apertar uma tecla. Em 23/12/2026
+  worker e watcher pararam juntos por 2h38 e voltaram no mesmo segundo (causa
+  mais provável). Por isso só a thread `console` escreve na janela: usar
+  `log()` ou `console()`, nunca `print()` nas threads do programa. O FFmpeg da
+  live ainda escreve direto nela; se parar, o watchdog religa.
 - **Não-monotonic DTS / "Failed to update header"**: ruído benigno.
 - **Instagram**: não mencionar "veja no YouTube" NA IMAGEM (algoritmo pune);
   Reels >3 min não recomendados a não-seguidores (daí o corte 177 s).
