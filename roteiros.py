@@ -46,7 +46,7 @@ PADROES = {
     "modelo": "claude-opus-5-6",
     "esforco": "medium",        # low / medium / high: mais alto = mais caro
     "fonte_url": "https://visaolibertaria.com/site/noticias",
-    "paginas": 20,              # máximo de páginas lidas (12 notícias cada)
+    "paginas": 10,              # máximo de páginas lidas (12 notícias cada)
     "max_idade_dias": 2,        # ignora notícias mais antigas
     "max_buscas": 6,            # buscas na internet por roteiro
     "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSI",
@@ -75,7 +75,7 @@ MAXIMO_SEGUNDOS = 175
 SITES_IGNORADOS = ("youtube.com", "youtu.be", "t.me")
 
 # US$ por milhão de tokens: entrada, saída, leitura de cache.
-# Gravar no cache de 1 h custa 2x a entrada. Modelo fora da lista: só tokens.
+# Gravar no cache (5 min) custa 1,25x a entrada. Modelo fora da lista: só tokens.
 PRECOS = {
     "claude-opus-5-6": (4.0, 20.0, 0.20),
     "claude-sonnet-5-6": (2.0, 10.0, 0.10),
@@ -250,7 +250,7 @@ class Gerador:
             self.p(texto + " (modelo sem preço cadastrado)")
             return 0.0
         ent, sai, cache = preco
-        valor = ((uso.input_tokens * ent + escrita * ent * 2 + leitura * cache
+        valor = ((uso.input_tokens * ent + escrita * ent * 1.25 + leitura * cache
                   + uso.output_tokens * sai) / 1e6 + buscas * PRECO_BUSCA)
         self.custo += valor
         self.p(f"{texto} | ~US$ {valor:.3f} (total ~US$ {self.custo:.2f})")
@@ -332,8 +332,8 @@ class Gerador:
             raise PautaRecusada(f"{etapa}: resposta fora do formato ({e})")
 
     def sistema_escrita(self) -> list:
-        """Guia de estilo + exemplos. Igual em todas as chamadas do dia, para
-        aproveitar o cache da API."""
+        """Guia de estilo + exemplos. Igual em todas as chamadas do vídeo,
+        para aproveitar o cache da API."""
         if self._sistema_cache:
             return self._sistema_cache
         partes = [REGRAS_ESCRITA,
@@ -358,7 +358,7 @@ class Gerador:
             self.p("Acervo ainda vazio: usando só o guia e o exemplo.")
         self._sistema_cache = [{
             "type": "text", "text": "\n\n".join(partes),
-            "cache_control": {"type": "ephemeral", "ttl": "1h"}}]
+            "cache_control": {"type": "ephemeral"}}]
         return self._sistema_cache
 
     # ------------------------------ ETAPAS -----------------------------
@@ -404,7 +404,11 @@ class Gerador:
             {"type": "web_fetch_20260318", "name": "web_fetch",
              "max_uses": buscas, "max_content_tokens": 20000}]
         dossie = self.chamar(
-            "checando os fatos na internet", REGRAS_CHECAGEM,
+            "checando os fatos na internet",
+            # a marca de cache não muda a checagem, só o preço: com ela, a API
+            # guarda as páginas já lidas e não cobra cheio a cada busca nova
+            [{"type": "text", "text": REGRAS_CHECAGEM,
+              "cache_control": {"type": "ephemeral"}}],
             f"Hoje é {self.agora():%d/%m/%Y}.\n\n<noticia>\n"
             + json.dumps({k: pauta[k] for k in
                           ("titulo", "url", "data", "resumo", "angulo")},

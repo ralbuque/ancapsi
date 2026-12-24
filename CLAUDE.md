@@ -87,6 +87,10 @@ usadas: queda da API retoma de onde parou, máx. 3 tentativas por horário, com 
 min de intervalo; o horário seguinte não espera. Horário com mais de `TOLERANCIA`
 (60 min) de atraso é pulado de propósito, para religar o programa não gerar tudo
 (e cobrar) de uma vez. `python ancapsi.py roteiros` faz um avulso.
+Custo do Claude, medido em 23 e 24/12: US$ 0,96 a 2,55 por roteiro, uns 80% na
+checagem, que relia todas as páginas a cada busca pelo preço cheio. A API só
+guarda esses resultados em cache se o pedido tiver algum `cache_control`: não
+tirar o de `checar()`. Lê 10 páginas de notícias (120, cerca de um dia).
 Trava de arquivo impede loop e comando manual ao mesmo tempo. Se o layout do
 site mudar, `extrair_noticias` devolve vazio e sai um ERRO. Ricardo quer
 prints de cada passo: usar `self.p()`. O exemplo aprovado é longo de propósito
