@@ -81,8 +81,8 @@ CENA_MINIMA = 3.5               # segundos
 MAX_PAGINAS = 3                 # páginas fotografadas por vídeo
 MAX_CANDIDATAS = 80             # imagens em um pedido ao Claude
 LARGURA_MINIMA = 1000
-# com o e-mail não confirmado o Openverse dá 10 buscas por dia; são 3 vídeos
-BUSCAS_SEM_CONFIRMAR = 3
+# com o e-mail não confirmado o Openverse dá 10 buscas por dia; são 10 vídeos
+BUSCAS_SEM_CONFIRMAR = 1
 PACIENCIA = 600                 # segundos insistindo com fonte sobrecarregada
 LIMITE_ARQUIVO = 40 * 1024 * 1024
 LICENCA_LIVRE = re.compile(r"(cc0|public domain|cc[ -]by[ -]\d)", re.I)
@@ -513,7 +513,7 @@ class Buscador:
         com = sorted((n for n, x in enumerate(pedidos) if x["banco"]),
                      key=lambda n: pedidos[n]["preferida"] != "banco")
         self.p(f"  Openverse sem e-mail confirmado: só {BUSCAS_SEM_CONFIRMAR} "
-               "buscas neste vídeo")
+               "busca(s) neste vídeo")
         return set(com[:BUSCAS_SEM_CONFIRMAR])
 
     def _openverse(self, termo: str) -> list:

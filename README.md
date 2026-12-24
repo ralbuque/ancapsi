@@ -59,12 +59,13 @@ O texto de cada transcrição e os links de referência ficam em `acervo/` (só 
 
 ## Roteiros diários por IA
 
-Todo dia, a partir das 7h de Brasília, o `roteiros.py` escolhe 3 notícias do Visão Libertária, checa os fatos na internet, escreve, revisa e entrega os roteiros em `roteiros/AAAA-MM-DD/` e pelos canais de `ALERTS`. Nada é publicado.
+São 10 por dia, prontos às 6h, 10h, 12h, 13h, 15h, 17h, 18h, 19h, 20h e 21h de Brasília. Para cada horário, 30 minutos antes, o `roteiros.py` escolhe uma notícia do Visão Libertária, checa os fatos na internet, escreve, revisa e entrega o roteiro em `roteiros/AAAA-MM-DD/` e pelos canais de `ALERTS`. Nada é publicado.
 
 - Requer `python -m pip install anthropic` e `ANTHROPIC_API_KEY`.
-- Tamanho, quantidade e hora: bloco `ROTEIROS` do `config.py` (`max_palavras` é o limite do texto falado).
+- Horários e tamanho: bloco `ROTEIROS` do `config.py` (`horarios`, `antecedencia` em minutos e `max_palavras`, o limite do texto falado). As linhas antigas `hora` e `quantidade` não valem mais.
+- Horário que passar mais de 1 hora sem ser feito (programa parado, por exemplo) é pulado, para não sair tudo de uma vez.
 - Estilo: edite `roteiros_estilo.md`; o exemplo aprovado fica em `roteiros_exemplo.md`.
-- Gerar agora: `python ancapsi.py roteiros`. Cada passo aparece no console e no `log.txt` com `[roteiros]`.
+- Fazer um agora, além dos horários: `python ancapsi.py roteiros`. Cada passo aparece no console e no `log.txt` com `[roteiros]`.
 
 ## Narração com o ElevenLabs
 

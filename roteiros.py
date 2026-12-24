@@ -2,18 +2,20 @@
 """Gerador diário de roteiros do ANCAPSI.
 
 Roda dentro do ancapsi.py, em uma thread própria: se demorar ou falhar, a
-distribuição do canal continua. Uma vez por dia, a partir da hora configurada:
+distribuição do canal continua. Faz um roteiro para cada um dos "horarios"
+(de Brasília). Começa "antecedencia" minutos antes, para o vídeo estar no
+YouTube na hora. A cada horário:
 
   1. busca as notícias sugeridas no Visão Libertária;
-  2. o Claude escolhe as melhores pautas;
-  3. para cada uma: checa os fatos na internet, escreve, revisa e encurta
-     até caber em "max_palavras";
+  2. o Claude escolhe a melhor pauta, mais as reservas;
+  3. checa os fatos na internet, escreve, revisa e encurta até caber em
+     "max_palavras";
   4. grava em roteiros/AAAA-MM-DD/ (.md para ler, .json para as próximas
      etapas) e envia pelos canais de ALERTS (e-mail/Telegram).
 
 Nada é publicado: os roteiros são para o Ricardo ler e aprovar.
 Cada passo é mostrado no console e no log.txt com o prefixo [roteiros].
-Rodar na hora: python ancapsi.py roteiros
+Fazer um agora, além dos horários: python ancapsi.py roteiros
 """
 import html
 import json
@@ -36,8 +38,10 @@ ACERVO_DIR = BASE_DIR / "acervo" / "principal"
 
 PADROES = {
     "enabled": True,
-    "hora": 7,                  # hora local (CLOCK_UTC_OFFSET, Brasília)
-    "quantidade": 3,            # roteiros por dia
+    # um vídeo por horário, no fuso de CLOCK_UTC_OFFSET (Brasília)
+    "horarios": ["06:00", "10:00", "12:00", "13:00", "15:00",
+                 "17:00", "18:00", "19:00", "20:00", "21:00"],
+    "antecedencia": 30,         # minutos antes do horário para começar
     "max_palavras": 440,        # limite do texto falado, com a chamada
     "modelo": "claude-opus-5-6",
     "esforco": "medium",        # low / medium / high: mais alto = mais caro
@@ -54,9 +58,12 @@ PADROES = {
     "sugestao_sem_autor": "Essa notícia foi sugerida lá no site ancap.si.",
 }
 
-MAX_TENTATIVAS = 3              # por dia, quando a API ou o site falham
+MAX_TENTATIVAS = 3              # por horário, quando a API ou o site falham
 ESPERA_TENTATIVA = 30 * 60      # segundos entre tentativas
-RESERVAS = 2                    # pautas extras, se alguma não passar na checagem
+TOLERANCIA = 60                 # minutos de atraso até pular o horário
+RESERVAS = 3                    # pautas extras, se a checagem reprovar
+TITULOS_RECENTES = 40           # assuntos a não repetir: uns 4 dias
+AVULSO = "avulso"               # pedido por comando, fora dos horários
 PALAVRAS_POR_MINUTO = 165       # medido na voz da Sibila, em 22/12/2026
 # o vídeo é um Short, de até 3 minutos: 440 palavras dão uns 2min40s. Vale
 # mais que o config.py, que pode ter o limite antigo, de 600
@@ -92,6 +99,7 @@ class Gerador:
         self.cfg = {**PADROES, **(cfg or {})}
         self.cfg["max_palavras"] = min(int(self.cfg["max_palavras"]),
                                        TETO_PALAVRAS)
+        self.horarios = ler_horarios(self.cfg["horarios"])
         self.api_key = api_key
         self._log = log
         self._notify = notify
@@ -129,17 +137,45 @@ class Gerador:
                          encoding="utf-8")
         parte.replace(ESTADO_FILE)
 
+    def _dia(self, estado: dict) -> dict:
+        """Situação dos horários de hoje; vazia se o dia virou."""
+        dia = estado.get("dia", {})
+        hoje = f"{self.agora():%Y-%m-%d}"
+        # sem "vagas" é o formato antigo, de uma leva só por dia
+        if dia.get("data") != hoje or "vagas" not in dia:
+            dia = {"data": hoje, "vagas": {}}
+        return dia
+
+    def proximo_horario(self, dia: dict) -> str:
+        """Primeiro horário a fazer agora, ou "" se não houver."""
+        agora = self.agora()
+        minuto = agora.hour * 60 + agora.minute
+        for h in self.horarios:
+            alvo = em_minutos(h)
+            if minuto < alvo - int(self.cfg["antecedencia"]):
+                break
+            v = dia["vagas"].get(h, {})
+            if (minuto <= alvo + TOLERANCIA and not v.get("concluido")
+                    and v.get("tentativas", 0) < MAX_TENTATIVAS
+                    and time.time() - v.get("ultima", 0) >= ESPERA_TENTATIVA):
+                return h
+        return ""
+
+    def _pulados(self, vagas: dict) -> None:
+        """Mostra os horários que passaram sem nenhuma tentativa: programa
+        parado ou vídeo anterior demorado. Não são feitos depois, para não
+        sair (nem gastar) tudo de uma vez."""
+        agora = self.agora()
+        for h in self.horarios:
+            if (h not in vagas and agora.hour * 60 + agora.minute
+                    > em_minutos(h) + TOLERANCIA):
+                vagas[h] = {"pulado": True}
+                self.p(f"AVISO: o horário das {h} passou sem vídeo e não "
+                       "será feito")
+
     def na_hora(self) -> bool:
         """Há execução a fazer agora? (chamado a cada ciclo do monitor)"""
-        agora = self.agora()
-        if agora.hour < int(self.cfg["hora"]):
-            return False
-        dia = self.carregar_estado().get("dia", {})
-        if dia.get("data") != f"{agora:%Y-%m-%d}":
-            return True
-        return (not dia.get("concluido")
-                and dia.get("tentativas", 0) < MAX_TENTATIVAS
-                and time.time() - dia.get("ultima", 0) >= ESPERA_TENTATIVA)
+        return bool(self.proximo_horario(self._dia(self.carregar_estado())))
 
     # ----------------------------- NOTÍCIAS ----------------------------
 
@@ -328,14 +364,15 @@ class Gerador:
     # ------------------------------ ETAPAS -----------------------------
 
     def escolher(self, noticias: list, anteriores: list) -> list:
-        qtd = int(self.cfg["quantidade"]) + RESERVAS
+        qtd = 1 + RESERVAS
         lista = [{"id": i, "titulo": n["titulo"], "data": n["data"],
                   "site": urlparse(n["url"]).hostname, "resumo": n["resumo"]}
                  for i, n in enumerate(noticias)]
         pedido = (
-            f"Escolha até {qtd} notícias, da melhor para a pior. As "
-            f"{self.cfg['quantidade']} primeiras viram roteiro hoje; as outras "
-            "são reservas.\n\nTítulos dos roteiros recentes (não repita o "
+            f"Escolha até {qtd} notícias, da melhor para a pior. A "
+            "primeira vira roteiro agora; as outras são reservas. O canal faz "
+            f"{len(self.horarios)} vídeos por dia, em horários diferentes: "
+            "varie os temas em relação aos últimos títulos.\n\nTítulos dos roteiros recentes (não repita o "
             "assunto):\n"
             + ("\n".join(f"- {t}" for t in anteriores) or "- nenhum")
             + "\n\n<noticias>\n" + json.dumps(lista, ensure_ascii=False)
@@ -351,7 +388,7 @@ class Gerador:
             pautas.append({**noticias[e["id"]], "angulo": e["angulo"],
                            "motivo": e["motivo"]})
         for i, pt in enumerate(pautas, 1):
-            tipo = "pauta" if i <= int(self.cfg["quantidade"]) else "reserva"
+            tipo = "pauta" if i == 1 else "reserva"
             self.p(f"  {i}. [{tipo}] {pt['titulo']}")
             self.p(f"     motivo: {pt['motivo']}")
             self.p(f"     ângulo: {pt['angulo']}")
@@ -476,7 +513,8 @@ class Gerador:
             self.p(f"  correção: {c}")
         self.p(f"----- fim: {nome} -----")
 
-    def entregar(self, pauta: dict, rot: dict, custo: float) -> Path:
+    def entregar(self, pauta: dict, rot: dict, custo: float,
+                 horario: str = "") -> Path:
         pasta = SAIDA_DIR / f"{self.agora():%Y-%m-%d}"
         pasta.mkdir(parents=True, exist_ok=True)
         num = len(list(pasta.glob("*.md"))) + 1
@@ -493,7 +531,8 @@ class Gerador:
         linhas += [f"- {f['nome']}: {f['url']}" for f in rot["fontes"]]
         texto = "\n".join(linhas) + "\n"
         arq.with_suffix(".json").write_text(json.dumps(
-            {**rot, "pauta": pauta, "custo_usd": round(custo, 4),
+            {**rot, "pauta": pauta, "horario": horario,
+             "custo_usd": round(custo, 4),
              "gerado_em": self.agora().isoformat(timespec="seconds")},
             ensure_ascii=False, indent=1), encoding="utf-8")
         arq.write_text(texto, encoding="utf-8")
@@ -529,8 +568,8 @@ class Gerador:
     # ----------------------------- EXECUÇÃO ----------------------------
 
     def executar(self, manual: bool = False) -> int:
-        """Faz (ou retoma) os roteiros do dia. Nunca levanta exceção.
-        Retorna quantos roteiros foram entregues nesta execução."""
+        """Faz (ou retoma) o roteiro do horário; manual faz um avulso.
+        Nunca levanta exceção. Retorna quantos foram entregues."""
         try:
             SAIDA_DIR.mkdir(exist_ok=True)
             with trava(TRAVA_FILE) as livre:
@@ -545,42 +584,47 @@ class Gerador:
     def _executar(self, manual: bool) -> int:
         inicio, self.custo, self._sistema_cache = time.time(), 0.0, None
         estado = self.carregar_estado()
-        hoje = f"{self.agora():%Y-%m-%d}"
-        dia = estado.get("dia", {})
-        if dia.get("data") != hoje or (manual and dia.get("concluido")):
-            dia = {"data": hoje, "tentativas": 0, "feitos": 0, "pautas": None}
-        dia["tentativas"] += 1
-        dia["ultima"] = time.time()
-        estado["dia"] = dia
+        dia = estado["dia"] = self._dia(estado)
+        vagas = dia["vagas"]
+        horario = AVULSO if manual else self.proximo_horario(dia)
+        if not horario:         # outra execução fez antes de a trava soltar
+            return 0
+        self._pulados(vagas)
+        if manual and vagas.get(AVULSO, {}).get("concluido"):
+            del vagas[AVULSO]
+        vaga = vagas.setdefault(horario, {"tentativas": 0, "pautas": None})
+        vaga["tentativas"] += 1
+        vaga["ultima"] = time.time()
         self.salvar_estado(estado)  # antes de gastar: limita as repetições
-        meta = int(self.cfg["quantidade"])
         self.p("=" * 60)
-        self.p(f"INÍCIO | {self.agora():%d/%m/%Y %H:%M} | tentativa "
-               f"{dia['tentativas']} | {dia['feitos']} de {meta} prontos | "
+        self.p(f"INÍCIO | {self.agora():%d/%m/%Y %H:%M} | "
+               + ("vídeo avulso" if manual else f"vídeo das {horario} "
+                  f"({self.horarios.index(horario) + 1} de "
+                  f"{len(self.horarios)})")
+               + f" | tentativa {vaga['tentativas']} | "
                f"limite de {self.cfg['max_palavras']} palavras")
         entregues = 0
         try:
-            if dia["pautas"] is None:
+            if vaga["pautas"] is None:
                 self.p("ETAPA 1: notícias")
                 noticias = self.buscar_noticias(set(estado.get("usadas", [])))
                 if noticias:
-                    self.p("ETAPA 2: escolha das pautas")
-                    dia["pautas"] = self.escolher(
+                    self.p("ETAPA 2: escolha da pauta")
+                    vaga["pautas"] = self.escolher(
                         noticias, [r["titulo"] for r in
-                                   self.roteiros_recentes(15)])
+                                   self.roteiros_recentes(TITULOS_RECENTES)])
                 else:
-                    dia["pautas"] = []
+                    vaga["pautas"] = []
                 self.salvar_estado(estado)
             else:
-                self.p(f"Retomando: {len(dia['pautas'])} pautas pendentes.")
-            while dia["pautas"] and dia["feitos"] < meta:
-                pauta = dia["pautas"][0]
+                self.p(f"Retomando: {len(vaga['pautas'])} pautas pendentes.")
+            while vaga["pautas"] and not entregues:
+                pauta = vaga["pautas"][0]
                 antes = self.custo
-                arq = None
                 self.p("-" * 60)
-                self.p(f"ETAPA 3: roteiro {dia['feitos'] + 1} de {meta}: "
-                       f"{pauta['titulo']}")
+                self.p(f"ETAPA 3: roteiro: {pauta['titulo']}")
                 self.p(f"  {pauta['url']}")
+                arq = None
                 try:
                     dossie = self.checar(pauta)
                     rot = self.escrever(
@@ -589,25 +633,26 @@ class Gerador:
                         [r["roteiro"].replace(r.get("chamada") or "\0",
                                               "[CHAMADA]")
                          for r in self.roteiros_recentes()])
-                    arq = self.entregar(pauta, rot, self.custo - antes)
-                    dia["feitos"] += 1
-                    entregues += 1
+                    arq = self.entregar(pauta, rot, self.custo - antes,
+                                        horario)
+                    entregues = 1
                 except PautaRecusada as e:
                     self.p(f"Pauta descartada: {e}")
-                dia["pautas"].pop(0)
+                vaga["pautas"].pop(0)
+                vaga["concluido"] = bool(arq)
                 estado["usadas"] = (estado.get("usadas", [])
                                     + [pauta["url"]])[-1000:]
                 self.salvar_estado(estado)
                 if arq:         # depois de salvar: falha aqui não refaz nada
                     self.narrar(arq)
-            dia["concluido"] = True
-            self.salvar_estado(estado)
-            if dia["feitos"] < meta:
-                self._log(f"ALERTA: roteiros do dia: só {dia['feitos']} de "
-                          f"{meta} saíram (faltou pauta aproveitável).")
+            if not entregues:
+                vaga["concluido"] = True
+                self.salvar_estado(estado)
+                self._log(f"ALERTA: roteiros: sem vídeo para o horário "
+                          f"{horario} (faltou pauta aproveitável).")
         except Exception as e:      # noqa: BLE001 — API/site fora: tenta depois
-            resta = MAX_TENTATIVAS - dia["tentativas"]
-            self.erro(f"{type(e).__name__}: {e}"
+            resta = MAX_TENTATIVAS - vaga["tentativas"]
+            self.erro(f"{horario}: {type(e).__name__}: {e}"
                       + (f" | nova tentativa em {ESPERA_TENTATIVA // 60} min"
                          if resta > 0 and not manual else ""))
         self.p(f"FIM | {entregues} roteiro(s) nesta execução | "
@@ -618,6 +663,23 @@ class Gerador:
 
 
 # ------------------------------- FUNÇÕES -------------------------------
+
+def em_minutos(horario: str) -> int:
+    h, m = horario.split(":")
+    return int(h) * 60 + int(m)
+
+
+def ler_horarios(lista) -> list:
+    """["6:00", "21:30"] em ordem, sem repetição e no formato HH:MM."""
+    achados = set()
+    for x in lista:
+        m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(x).strip())
+        if not m or int(m[1]) > 23 or int(m[2]) > 59:
+            raise ValueError(f"ROTEIROS[\"horarios\"]: {x!r} não é um "
+                             "horário; use o formato \"18:00\"")
+        achados.add(f"{int(m[1]):02d}:{m[2]}")
+    return sorted(achados)
+
 
 @contextmanager
 def trava(caminho: Path):

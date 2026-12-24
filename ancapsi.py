@@ -2467,7 +2467,7 @@ def _gerador_roteiros():
 
 
 def detect_roteiros() -> None:
-    """Na hora configurada, gera os roteiros do dia em uma thread própria:
+    """Em cada horário configurado, faz um vídeo em uma thread própria:
     leva vários minutos e não pode atrasar a detecção nem as publicações."""
     global _roteiros_thread
     try:
@@ -3530,8 +3530,9 @@ def main() -> None:
     try:
         g = _gerador_roteiros()
         log("[roteiros] " + (
-            f"LIGADO: {g.cfg['quantidade']} por dia a partir das "
-            f"{g.cfg['hora']}h, até {g.cfg['max_palavras']} palavras"
+            f"LIGADO: {len(g.horarios)} por dia, prontos às "
+            f"{', '.join(g.horarios)} (agora são {g.agora():%H:%M}), "
+            f"até {g.cfg['max_palavras']} palavras"
             if g else "desligado"))
     except Exception as e:      # noqa: BLE001 — não impede a distribuição
         log(f"ERRO nos roteiros: {e}")

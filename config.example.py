@@ -204,14 +204,16 @@ ACERVO_ENABLED = True
 ACERVO_MAX_MB = 500
 
 # --- Gerador diário de roteiros (roteiros.py) ---
-# Todo dia escolhe notícias do Visão Libertária, checa os fatos na internet e
-# escreve os roteiros. Grava em roteiros/AAAA-MM-DD/ e envia pelos canais de
+# Em cada horário, escolhe uma notícia do Visão Libertária, checa os fatos na
+# internet e escreve o roteiro. Grava em roteiros/AAAA-MM-DD/ e envia pelos canais de
 # ALERTS. Não publica nada. Usa ANTHROPIC_API_KEY e "pip install anthropic".
-# Rodar na hora: python ancapsi.py roteiros
+# Fazer um agora, além dos horários: python ancapsi.py roteiros
 ROTEIROS = {
     "enabled": True,
-    "hora": 7,              # hora de Brasília (CLOCK_UTC_OFFSET)
-    "quantidade": 3,        # roteiros por dia
+    # um vídeo por horário, na hora de Brasília (CLOCK_UTC_OFFSET)
+    "horarios": ["06:00", "10:00", "12:00", "13:00", "15:00",
+                 "17:00", "18:00", "19:00", "20:00", "21:00"],
+    "antecedencia": 30,     # começa tantos minutos antes, para estar pronto
     "max_palavras": 440,    # LIMITE de tamanho, já com a chamada fixa (~30):
                             # 440 = ~2min40s. É o teto, para caber em um
                             # Short (3 min); aqui só dá para diminuir
