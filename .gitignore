@@ -38,3 +38,6 @@ cookies.txt
 youtube_token.json
 youtube_token.part
 restarts.txt
+x_token.json
+x_token.part
+x_token.lock

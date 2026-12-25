@@ -320,9 +320,10 @@ YOUTUBE = {
     # "tags": ["notícias", "libertarianismo"],
 }
 
-# --- Vídeos da Sibila no Instagram, TikTok e X, via Ayrshare (redes.py) ---
+# --- Vídeos da Sibila no Instagram, TikTok (Ayrshare) e X (direto): redes.py ---
 # Use um perfil da Ayrshare só do ANCAPSI, separado do canal principal. Sem a
-# chave dele, ou com a conta errada ligada, nada é publicado.
+# chave dele, ou com a conta errada ligada, nada sai por ela.
+# Ligar ao X (uma vez):  python redes.py autorizar
 # Conferir as contas:  python redes.py conferir
 # Publicar:            python redes.py publicar 1   (1 = roteiro 1 do dia)
 REDES = {
@@ -332,10 +333,10 @@ REDES = {
     # True: quando VOCÊ deixar o vídeo público no YouTube, ele sai nas redes
     # False: só com o comando publicar
     "automatico": True,
-    # X: a Ayrshare exige um app seu, com créditos, em console.x.com (README.md)
+    # X: Client ID e Client Secret (OAuth 2.0) do seu app em console.x.com,
+    # com créditos. Passo a passo no README.md
     "x_client_id": "",
     "x_client_secret": "",
-    "x_premium": True,          # False: conta comum, acima de 2min20s não vai ao X
     # "hashtags": ["#noticias", "#politica"],   # Instagram e TikTok, até 5
 }
 

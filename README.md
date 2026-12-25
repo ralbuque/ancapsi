@@ -128,17 +128,24 @@ O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do 
 
 ## Vídeos da Sibila no Instagram, TikTok e X
 
-O `redes.py` publica pela Ayrshare, em um perfil só do ANCAPSI. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
+O `redes.py` publica no Instagram e no TikTok pela Ayrshare, em um perfil só do ANCAPSI, e no X direto. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
 
 1. O Instagram precisa ser conta profissional (Criador ou Empresa).
 2. Na Ayrshare, crie o perfil em **User Profiles**, troque para ele e conecte as contas do ANCAPSI em **Social Accounts**.
 3. Copie o bloco `REDES` do `config.example.py` para o `config.py` e preencha `profile_key` e o @ de cada rede em `contas`. Rede com @ vazio fica de fora.
 4. Rode `python redes.py conferir`. Se a chave faltar, ou se a conta ligada for outra, o programa se recusa a publicar.
 
-Para o X, a Ayrshare exige [um app seu](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys) com créditos pagos ao X; preencha `x_client_id` e `x_client_secret`. Vídeo acima de 2min20s exige X Premium; se a conta não for, ponha `"x_premium": False`, e ele é pulado no X. Enquanto o X não estiver ligado, Instagram e TikTok funcionam normalmente.
+O X vai direto, sem a Ayrshare. Um problema na Ayrshare não impede o X, nem o contrário. Para ligar, uma vez só:
+
+1. No [console do X](https://console.x.com), abra o app do ANCAPSI e, nas configurações de autenticação (**User authentication settings**), deixe a permissão **Read and write**, o tipo **Web App, Automated App or Bot** e inclua esta Callback URL, igual, com a barra no fim: `http://127.0.0.1:8765/`
+2. Copie o **Client ID** e o **Client Secret** (OAuth 2.0) para `x_client_id` e `x_client_secret`, no `config.py`. API Key, Access Token e Bearer Token não são usados.
+3. Compre créditos no mesmo console: US$ 0,015 por post, sem link.
+4. No servidor, entre no X com a conta do ANCAPSI no navegador e rode `python redes.py autorizar`. Com outra conta, o programa recusa.
+
+O limite é de 20 minutos por vídeo, mesmo sem Premium. Enquanto o X não estiver ligado, os vídeos são pulados nele; depois, `python redes.py publicar 1 --rede x --de-novo` publica um pulado.
 
 - Ver os textos sem publicar: `python redes.py preparar 1`. Publicar na hora: `python redes.py publicar 1`.
-- Se uma rede falhar, chega um aviso e nada se repete sozinho. Veja se o vídeo saiu e rode `python redes.py publicar 1 --de-novo`: só repete onde não saiu.
+- Se uma rede falhar, chega um aviso e nada se repete sozinho. Veja se o vídeo saiu e rode `python redes.py publicar 1 --de-novo`: só repete onde não saiu. Com `--rede x`, só no X.
 - Só por comando: `"automatico": False` no bloco `REDES`.
 
 ## Publicação automática no X (opcional)
