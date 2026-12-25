@@ -28,6 +28,7 @@ import sys
 import time
 from pathlib import Path
 
+import apresentadoras
 import ayr_resposta
 import envio
 import roteiros
@@ -190,12 +191,14 @@ class Publicador:
     # ------------------------------- TEXTOS ----------------------------
 
     def planejar(self, arq: Path) -> dict:
-        voz = roteiros.slug(video.configuracao()["voz"])
+        rot = json.loads(arq.read_text(encoding="utf-8"))
+        voz = roteiros.slug(apresentadoras.voz(
+            rot, video.configuracao()["voz"]))
         base, pasta = f"{arq.stem}--{voz}", arq.parent / "video"
         plano = {"base": base, "pasta": pasta, "mp4": pasta / f"{base}.mp4",
                  "capa": pasta / f"{base}--capa.jpg",
                  "arq": pasta / f"{base}--redes.json",
-                 "rot": json.loads(arq.read_text(encoding="utf-8"))}
+                 "rot": rot}
         if not plano["mp4"].exists():
             raise ErroRedes(f"falta o vídeo {plano['mp4'].name}")
         yt = pasta / f"{base}--youtube.json"
@@ -219,10 +222,13 @@ class Publicador:
         if rede == "x":         # sem link: post com link custa bem mais
             return envio.encurtar(titulo, limite)
         aviso = envio.configuracao()["aviso_ia"]
+        # logo abaixo do título: o texto nunca é cortado, só os créditos têm
+        # versão curta
+        satira = apresentadoras.aviso_satira(plano["rot"])
         hashtags = " ".join(self.cfg["hashtags"][:5])
         for creditos in self.creditos(plano):
-            tudo = "\n\n".join(b for b in (titulo, creditos, aviso, hashtags)
-                               if b)
+            tudo = "\n\n".join(b for b in (titulo, satira, creditos, aviso,
+                                           hashtags) if b)
             if len(tudo) <= limite:
                 return tudo
         raise ErroRedes(f"os créditos das imagens não cabem no texto do "
@@ -411,7 +417,8 @@ class Publicador:
                           f"{e.get('url') or e.get('motivo') or ''}".rstrip())
         if linhas:
             titulo = plano["yt"].get("titulo") or plano["rot"]["titulo"]
-            self.g._notify(f"Sibila nas redes: {titulo[:80]}",
+            self.g._notify(f"{apresentadoras.nome_curto(plano['rot'])} nas "
+                           f"redes: {titulo[:80]}",
                            "\n".join(linhas))
 
     # ----------------------------- EXECUÇÃO ----------------------------

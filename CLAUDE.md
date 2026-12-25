@@ -229,6 +229,25 @@ autorização de projeto "External" em teste vence em 7 dias. Token em
 `youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
 ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
 
+## Frida Luxemburgo (`apresentadoras.py`, bloco `FRIDA`)
+
+Segunda apresentadora, pedida pelo Ricardo em 25/12/2026: sátira. Militante
+socialista que elogia o governo Lula; o elogio exagerado é a crítica. Nasce
+DESLIGADA; ligada, assume os `horarios` dela, e horário que também é da Sibila
+passa a ser dela. Sem `voice_id`, `avatar_id` ou horários, a Sibila continua com
+tudo. `python ancapsi.py roteiros frida` faz um avulso, mesmo desligada; sem
+`voice_id`, só o texto. A marca é `"apresentadora": "frida"` no `.json` do
+roteiro: narração, vídeo, envio e redes escolhem voz, avatar, nome e avisos por
+ela, e os arquivos terminam em `--frida`. Roteiro sem a marca é da Sibila. Sem o
+avatar dela, o vídeo dá erro: nunca sai com o rosto da Sibila. O texto nasce na
+voz dela e não passa por `adaptar()`. Pedidos próprios (`REGRAS_FRIDA`,
+`REGRAS_ESCOLHA_FRIDA`); o exemplo aprovado por ele é `roteiros_frida.md`. Regra
+que não deve afrouxar: fatos e falas de pessoas reais são verdadeiros, o exagero
+fica só na opinião dela; nada de tragédia. SEM selo de sátira na tela, decisão
+dele (a piada perde a graça); o aviso (`aviso_satira`) vai logo no começo da
+descrição do YouTube e da legenda do Instagram e do TikTok, e nunca é cortado:
+só os créditos têm versão curta. No X vai só o título, como nos da Sibila.
+
 ## Redes da Sibila (`redes.py`, bloco `REDES`)
 
 Instagram, TikTok e X pela Ayrshare, num perfil só do ANCAPSI (escolha do

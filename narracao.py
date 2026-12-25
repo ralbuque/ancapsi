@@ -35,6 +35,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+import apresentadoras
 import roteiros
 
 API = "https://api.elevenlabs.io"
@@ -83,7 +84,10 @@ class ErroNarracao(Exception):
 
 def configuracao() -> dict:
     import config
-    return {**PADROES, **(getattr(config, "NARRACAO", None) or {})}
+    cfg = {**PADROES, **(getattr(config, "NARRACAO", None) or {})}
+    cfg["vozes"] = {**cfg["vozes"],
+                    apresentadoras.FRIDA: apresentadoras.voz_frida()}
+    return cfg
 
 
 class Narrador:
@@ -226,6 +230,11 @@ class Narrador:
 
     # ----------------------------- EXECUÇÃO ----------------------------
 
+    def usar(self, rot: dict) -> list:
+        """Vozes de um roteiro, quando nenhuma é pedida."""
+        return ([apresentadoras.FRIDA] if apresentadoras.da_frida(rot)
+                else self.cfg["usar"])
+
     def vozes(self, nomes: list = None) -> list:
         """Vozes pedidas: [(nome, configuração)]."""
         achadas = []
@@ -250,7 +259,7 @@ class Narrador:
             rot = json.loads(arq.read_text(encoding="utf-8"))
             self.p("-" * 60)
             self.p(f"ROTEIRO: {rot['titulo']}")
-            vozes = self.vozes(nomes)
+            vozes = self.vozes(nomes or self.usar(rot))
         except Exception as e:      # noqa: BLE001 — não pode afetar o resto
             self.g._log(f"ERRO na narração: {arq.name}: {e}")
             return 0
@@ -279,7 +288,10 @@ class Narrador:
                    "para refazer a partir do roteiro)")
             texto = txt.read_text(encoding="utf-8")
         else:
-            if voz.get("genero") == "f" or voz.get("apresentacao"):
+            # o texto da Frida já foi escrito na voz dela
+            dela = nome == apresentadoras.FRIDA and apresentadoras.da_frida(rot)
+            if not dela and (voz.get("genero") == "f"
+                             or voz.get("apresentacao")):
                 texto = self.adaptar(rot, voz)
             else:
                 self.p("  texto original, sem adaptação")
@@ -405,6 +417,11 @@ def narrar_novo(gerador, arq_md: Path) -> None:
     if not cfg["enabled"] or not cfg["api_key"]:
         n.p("desligada" if not cfg["enabled"] else
             "desligada: sem NARRACAO[\"api_key\"] no config.py")
+        return
+    rot = json.loads(arq_md.with_suffix(".json").read_text(encoding="utf-8"))
+    if (apresentadoras.da_frida(rot)
+            and not apresentadoras.frida()["voice_id"]):
+        n.p("falta FRIDA[\"voice_id\"] no config.py: fico só no texto")
         return
     n.narrar(arq_md.with_suffix(".json"))
     n.mostrar_saldo()
@@ -596,7 +613,8 @@ def main() -> int:
             if not livre:
                 nar.p("O programa está gerando roteiros agora; tente depois.")
                 return 1
-            esperadas = len(arqs) * len(args.voz or nar.cfg["usar"])
+            esperadas = sum(len(args.voz or nar.usar(json.loads(
+                x.read_text(encoding="utf-8")))) for x in arqs)
             feitas = sum(nar.narrar(x, args.voz, args.so_texto) for x in arqs)
         if not args.so_texto:
             nar.mostrar_saldo()
