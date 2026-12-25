@@ -218,16 +218,42 @@ class Publicador:
         limite = LETRAS[rede]
         if rede == "x":         # sem link: post com link custa bem mais
             return envio.encurtar(titulo, limite)
-        # a licença das fotos exige o crédito
-        creditos = envio.Enviador.creditos(None, plano)
         aviso = envio.configuracao()["aviso_ia"]
-        fim = "\n\n".join(b for b in (
-            "Imagens:\n" + "\n".join(creditos) if creditos else "", aviso,
-            " ".join(self.cfg["hashtags"][:5])) if b)
-        if len(titulo) + 2 + len(fim) > limite:
-            raise ErroRedes(f"os créditos das imagens não cabem no texto do "
-                            f"{NOMES[rede]}")
-        return f"{titulo}\n\n{fim}"
+        hashtags = " ".join(self.cfg["hashtags"][:5])
+        for creditos in self.creditos(plano):
+            tudo = "\n\n".join(b for b in (titulo, creditos, aviso, hashtags)
+                               if b)
+            if len(tudo) <= limite:
+                return tudo
+        raise ErroRedes(f"os créditos das imagens não cabem no texto do "
+                        f"{NOMES[rede]}")
+
+    def creditos(self, plano: dict) -> list:
+        """Os créditos das fotos, do mais completo ao mais curto; vai o
+        primeiro que couber. A licença exige o crédito: autor e licença nunca
+        saem, e o que for cortado fica a um link de distância."""
+        cheios = envio.Enviador.creditos(None, plano)
+        if not cheios:
+            return [""]
+        dados = json.loads((plano["pasta"] / f"{plano['base']}--imagens.json")
+                           .read_text(encoding="utf-8"))
+        # "Foto de arquivo: Autor (CC BY 4.0)" -> "Autor (CC BY 4.0)"
+        autores = {str(c["fonte"]).strip(): c["credito"].split(": ", 1)[-1]
+                   for c in dados.get("cenas") or []
+                   if c.get("fonte") and c.get("credito")}
+        # crédito escrito à mão não tem versão curta: vai inteiro
+        com_link = [f"{autores[c]}: {c.split()[-1]}" if c in autores else c
+                    for c in cheios]
+        opcoes = ["Imagens:\n" + "\n".join(cheios),
+                  "Imagens (recortadas):\n" + "\n".join(com_link)]
+        # sem os links, só se a lista completa estiver na descrição do YouTube
+        if plano["yt"].get("video_id"):
+            nomes = list(dict.fromkeys(autores.get(c, c) for c in cheios))
+            opcoes.append(
+                "Imagens (recortadas): " + "; ".join(nomes)
+                + ".\nTítulo e link de cada uma na descrição do vídeo: "
+                f"https://youtu.be/{plano['yt']['video_id']}")
+        return opcoes
 
     # ------------------------------ PUBLICAR ---------------------------
 
@@ -463,12 +489,21 @@ def verificar(gerador) -> None:
     with roteiros.trava(TRAVA_FILE) as livre:
         if not livre:
             return
-        for arq, titulo in pub.aprovados():
+        aprovados, falhas = pub.aprovados(), []
+        if aprovados:
+            pub.conferir_contas()       # conta errada impede todos
+        for arq, titulo in aprovados:
             pub.p("-" * 60)
             pub.p(f"REDES: {arq.stem} ficou público no YouTube")
-            plano = pub.planejar(arq)
-            plano["titulo"] = titulo    # pode ter sido mudado no Studio
-            pub.publicar(plano)
+            try:        # um vídeo com problema não segura os outros
+                plano = pub.planejar(arq)
+                plano["titulo"] = titulo    # pode ter sido mudado no Studio
+                pub.publicar(plano)
+            except Exception as e:      # noqa: BLE001
+                pub.p(f"  FALHOU: {e}")
+                falhas.append(f"{arq.stem}: {e}")
+        if falhas:
+            raise ErroRedes("; ".join(falhas))
 
 
 def main() -> int:

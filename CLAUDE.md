@@ -244,6 +244,11 @@ função cai no perfil principal quando falta a chave. Uma chamada por rede;
 repetida sozinha (só com `--de-novo`). Vai com `isAIGenerated` nas três redes; o
 rótulo não pode ser posto depois. Créditos das fotos entram no texto do
 Instagram e do TikTok; no X vai só o título (o crédito já aparece na tela).
+Se passarem dos 2.200 caracteres, `creditos()` encurta em dois passos: autor,
+licença e link de cada foto; depois só autor e licença, com o link do vídeo no
+YouTube, cuja descrição tem a lista completa. Autor e licença nunca saem. Até
+25/12/2026 isso era erro e, como parava a rodada, um vídeo segurava todos os
+outros, nas três redes; hoje `verificar()` segue para o próximo.
 Posts por conta em 24 h: Instagram 50, TikTok uns 15 (varia por conta e soma tudo
 que sai pela API; o canal principal já bateu nele): 10 por dia cabem.
 Limites conferidos em 12/2026: Instagram 15 min, TikTok 10 min, X 2min20s sem
