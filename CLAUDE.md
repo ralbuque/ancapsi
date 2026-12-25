@@ -250,8 +250,9 @@ só os créditos têm versão curta. No X vai só o título, como nos da Sibila.
 
 ## Redes da Sibila (`redes.py`, bloco `REDES`)
 
-Instagram, TikTok e X pela Ayrshare, num perfil só do ANCAPSI (escolha do
-Ricardo, 22/12/2026). O aval dele é tornar o vídeo público no YouTube: o watcher
+Instagram e TikTok pela Ayrshare, num perfil só do ANCAPSI (escolha do
+Ricardo, 22/12/2026); X direto, desde 25/12/2026 (ver abaixo). O aval dele é
+tornar o vídeo público no YouTube: o watcher
 chama `detect_redes()` a cada ciclo, em thread própria, que lê a situação com a
 autorização do `envio.py`. Só valem vídeos enviados depois de ligar
 (`roteiros/redes_inicio.json`) e há menos de 7 dias. NUNCA chamar a Ayrshare sem
@@ -270,10 +271,24 @@ YouTube, cuja descrição tem a lista completa. Autor e licença nunca saem. At�
 outros, nas três redes; hoje `verificar()` segue para o próximo.
 Posts por conta em 24 h: Instagram 50, TikTok uns 15 (varia por conta e soma tudo
 que sai pela API; o canal principal já bateu nele): 10 por dia cabem.
-Limites conferidos em 12/2026: Instagram 15 min, TikTok 10 min, X 2min20s sem
-Premium (com Premium e plano Business da Ayrshare, `longVideo`; ele vai assinar). Desde 31/03/2026 a Ayrshare exige um app próprio para o X, OAuth 2.0
-(um por conta Ayrshare). Segundo a Ayrshare, o X desliga o OAuth 1.0a em
-31/03/2027: isso atinge também o canal principal, que posta com tweepy OAuth 1.0a.
+Limites conferidos em 12/2026: Instagram 15 min, TikTok 10 min, X 20 min
+sem Premium (6 h com).
+**X direto (`x_direto.py`)**: a ligação do X pela Ayrshare dava erro, e ela
+exigia de qualquer forma um app próprio com créditos. É OAuth 2.0 com PKCE,
+porque app criado a partir de 01/12/2026 não tem OAuth 1.0a. `redes.py autorizar`
+(uma vez) grava `x_token.json`, só no servidor; a Callback URL do app tem de ser
+igual a `VOLTA`. O código da volta vale 30 s: é trocado na hora, sem esperar o
+Enter. O acesso dura 2 h; a chave de renovação (~6 meses) só vale uma vez, por
+isso é gravada antes do uso e há trava entre processos. Trava de conta: o @ e o
+número da conta ficam no token e são comparados com `contas["x"]` e com o número
+no início do `X_ACCESS_TOKEN` do canal principal, sem gastar crédito. O post é um
+pedido só, com `made_with_ai`; sem resposta clara, fica "enviando" e não repete.
+O X vai antes da Ayrshare, e erro de um lado não segura o outro. `x_premium`,
+se ainda estiver no config.py, é ignorado. `publicar N --rede x --de-novo`
+publica os pulados.
+**O X desliga o OAuth 1.0a em 31/03/2027** (docs.x.com, conferido em
+25/12/2026; a data já mudou duas vezes): até lá o canal principal, os
+convidados e o `short_repost`, que postam com tweepy OAuth 1.0a, precisam migrar.
 
 ## Autenticações (tudo no config.py, fora do Git)
 

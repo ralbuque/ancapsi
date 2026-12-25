@@ -1,0 +1,348 @@
+# -*- coding: utf-8 -*-
+"""Publicação de vídeo no X pela API oficial (v2), sem intermediário.
+
+Usado pelo redes.py. OAuth 2.0 (Authorization Code com PKCE): app criado a
+partir de 01/12/2026 não tem mais OAuth 1.0a, e o X desliga o 1.0a de todos em
+31/03/2027.
+
+A autorização é feita uma vez, com "python redes.py autorizar", e fica em
+x_token.json, só no servidor. O acesso dura 2 horas e é renovado sozinho. A
+chave de renovação só vale UMA vez: a nova é gravada antes de qualquer uso, e
+há uma trava para o programa e um comando manual não renovarem juntos.
+"""
+import base64
+import hashlib
+import json
+import os
+import secrets
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlparse
+
+import roteiros
+
+AUTORIZAR = "https://x.com/i/oauth2/authorize"
+API = "https://api.x.com/2"
+# "media" substituiu "media.write"; "offline.access" permite renovar sozinho
+ESCOPOS = "tweet.read tweet.write users.read media offline.access"
+PORTA = 8765
+VOLTA = f"http://127.0.0.1:{PORTA}/"    # igual, letra por letra, ao do console
+TOKEN_FILE = roteiros.BASE_DIR / "x_token.json"
+TRAVA_FILE = roteiros.BASE_DIR / "x_token.lock"
+PEDACO = 4 * 1024 * 1024        # o X aceita até 8 MB por pedaço
+ESPERA_PROCESSAR = 20 * 60
+
+
+class ErroX(Exception):
+    """O X recusou, ou falta alguma coisa: nada foi publicado."""
+
+
+class SemConfirmacao(Exception):
+    """O post pode ter saído; repetir poderia duplicar."""
+
+
+def arroba(nome) -> str:
+    return str(nome or "").strip().lower().lstrip("@")
+
+
+def motivo(r) -> str:
+    try:
+        j = r.json()
+    except ValueError:
+        return f"HTTP {r.status_code}"
+    if not isinstance(j, dict):
+        return f"HTTP {r.status_code}"
+    erros = j.get("errors")
+    primeiro = erros[0] if isinstance(erros, list) and erros else {}
+    texto = (j.get("detail") or j.get("error_description")
+             or (primeiro.get("message") if isinstance(primeiro, dict) else "")
+             or j.get("title") or j.get("error") or "")
+    dica = ""
+    if r.status_code == 402 or "credit" in str(texto).lower():
+        dica = ". Compre créditos em console.x.com"
+    return f"HTTP {r.status_code}: {texto}"[:300] + dica
+
+
+class ClienteX:
+    def __init__(self, client_id: str, client_secret: str, conta: str,
+                 principal_id: str = "", avisar=print):
+        self.id = str(client_id or "").strip()
+        self.segredo = str(client_secret or "").strip()
+        self.conta = arroba(conta)
+        self.principal_id = str(principal_id or "").strip()
+        self.p = avisar
+        self._recusado = ""
+
+    # ---------------------------- AUTORIZAÇÃO --------------------------
+
+    def exigir_chaves(self) -> None:
+        if not (self.id and self.segredo):
+            raise ErroX("falta x_client_id ou x_client_secret no config.py")
+        if not self.conta:
+            raise ErroX("falta o @ do X em REDES[\"contas\"], no config.py")
+
+    def _token(self, **dados) -> dict:
+        import requests
+        falha = ""
+        for tentativa in (1, 2, 3):
+            try:
+                r = requests.post(f"{API}/oauth2/token", data=dados,
+                                  auth=(self.id, self.segredo), timeout=60)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                falha = f"sem conexão ({type(e).__name__})"
+            else:
+                if r.ok:
+                    return r.json()
+                falha = motivo(r)
+                if r.status_code < 500 and r.status_code != 429:
+                    break
+            if tentativa < 3:
+                time.sleep(5 * tentativa)
+        raise ErroX(f"o X recusou a autorização: {falha}")
+
+    def _gravar(self, r: dict, conta: str, conta_id: str) -> dict:
+        t = {"access_token": r["access_token"],
+             "refresh_token": r["refresh_token"],
+             "vence": time.time() + int(r.get("expires_in", 7200)),
+             "conta": conta, "conta_id": conta_id}
+        parte = TOKEN_FILE.with_suffix(".part")
+        parte.write_text(json.dumps(t), encoding="utf-8")
+        os.chmod(parte, 0o600)
+        parte.replace(TOKEN_FILE)
+        return t
+
+    def _guardado(self) -> dict:
+        try:
+            t = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))
+            t["refresh_token"], t["access_token"], t["vence"], t["conta"]
+            return t
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ErroX("a conta do X ainda não foi autorizada. Rode: python "
+                        "redes.py autorizar")
+
+    def _conferir(self, conta: str, conta_id: str) -> None:
+        if arroba(conta) != self.conta:
+            raise ErroX(f"a autorização é de @{conta}, mas os vídeos só podem "
+                        f"ir para @{self.conta}. Entre no X com a conta certa "
+                        "e rode: python redes.py autorizar")
+        if self.principal_id and conta_id == self.principal_id:
+            raise ErroX(f"@{conta} é a conta do canal principal")
+
+    def conferir(self) -> str:
+        """Trava contra a conta errada. Não chama o X nem gasta créditos."""
+        self.exigir_chaves()
+        t = self._guardado()
+        self._conferir(t["conta"], t.get("conta_id", ""))
+        return t["conta"]
+
+    def _acesso(self) -> str:
+        self.conferir()
+        for _ in range(60):
+            with roteiros.trava(TRAVA_FILE) as livre:
+                if livre:
+                    # lido de novo: outro comando pode ter acabado de renovar
+                    t = self._guardado()
+                    if (t["vence"] - time.time() < 600
+                            or t["access_token"] == self._recusado):
+                        try:
+                            r = self._token(grant_type="refresh_token",
+                                            refresh_token=t["refresh_token"])
+                        except ErroX as e:
+                            raise ErroX(f"{e}. Se continuar, rode: python "
+                                        "redes.py autorizar")
+                        r.setdefault("refresh_token", t["refresh_token"])
+                        t = self._gravar(r, t["conta"], t.get("conta_id", ""))
+                    return t["access_token"]
+            time.sleep(1)
+        raise ErroX("outra renovação do acesso ao X está em andamento")
+
+    def _trocar(self, codigo: str, verificador: str) -> str:
+        r = self._token(grant_type="authorization_code", code=codigo,
+                        redirect_uri=VOLTA, code_verifier=verificador,
+                        client_id=self.id)
+        if not r.get("refresh_token"):
+            raise ErroX("o X não devolveu a autorização permanente; rode de "
+                        "novo")
+        import requests
+        try:
+            q = requests.get(f"{API}/users/me", timeout=60, headers={
+                "Authorization": f"Bearer {r['access_token']}"})
+        except requests.RequestException as e:
+            raise ErroX(f"não consegui ler a conta ({type(e).__name__})")
+        if not q.ok:
+            raise ErroX(f"não consegui ler a conta: {motivo(q)}")
+        eu = q.json()["data"]
+        self._conferir(eu["username"], eu["id"])    # errada: nada é gravado
+        with roteiros.trava(TRAVA_FILE) as livre:
+            if not livre:
+                raise ErroX("o programa está usando a autorização; tente de "
+                            "novo")
+            self._gravar(r, eu["username"], eu["id"])
+        return eu["username"]
+
+    def autorizar(self) -> str:
+        """Abre a página do X e guarda a autorização. Devolve o @."""
+        self.exigir_chaves()
+        verificador = secrets.token_urlsafe(64)
+        desafio = base64.urlsafe_b64encode(hashlib.sha256(
+            verificador.encode()).digest()).rstrip(b"=").decode()
+        estado = secrets.token_urlsafe(16)
+        fim, uma_vez = {}, threading.Lock()
+
+        def concluir(q: dict) -> str:
+            with uma_vez:
+                if fim:
+                    return "Esta autorização já foi usada."
+                try:
+                    if "code" not in q:
+                        raise ErroX("autorização não concluída: "
+                                    + q.get("error", ["sem código"])[0])
+                    fim["conta"] = self._trocar(q["code"][0], verificador)
+                    return "Pronto. Volte ao terminal e aperte Enter."
+                except Exception as e:      # noqa: BLE001
+                    fim["erro"] = (e if isinstance(e, ErroX) else
+                                   ErroX(f"{type(e).__name__}: {e}"))
+                    return ("Não deu certo. O motivo está no terminal: volte "
+                            "lá e aperte Enter.")
+
+        class Volta(BaseHTTPRequestHandler):
+            # o código vale 30 segundos: é trocado aqui, sem esperar o Enter
+            def do_GET(self):
+                q = parse_qs(urlparse(self.path).query)
+                texto = (concluir(q) if q.get("state") == [estado]
+                         else "Esta página não é a resposta esperada.")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(f"<h2>{texto}</h2>".encode())
+
+            def log_message(self, *a):  # o endereço traz o código de acesso
+                pass
+
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", PORTA), Volta)
+        except OSError:
+            raise ErroX(f"a porta {PORTA} está ocupada; feche outro "
+                        "\"redes.py autorizar\" que esteja aberto")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = AUTORIZAR + "?" + urlencode({
+            "response_type": "code", "client_id": self.id,
+            "redirect_uri": VOLTA, "scope": ESCOPOS, "state": estado,
+            "code_challenge": desafio, "code_challenge_method": "S256"})
+        # print, e não log: isto não precisa ficar gravado
+        print(f"\nAbra este endereço num navegador em que o X esteja com a "
+              f"conta @{self.conta}\n(não a do canal principal):\n\n{url}\n")
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception:       # noqa: BLE001 — dá para abrir à mão
+            pass
+        print("Quando a página disser \"Pronto\", aperte Enter aqui.\n"
+              "Se autorizou em outro computador, a página final vai dar erro: "
+              "copie o\nendereço dela e cole aqui em menos de 30 segundos.")
+        try:
+            colado = input("> ").strip()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        if colado:
+            q = parse_qs(urlparse(colado).query)
+            if q.get("state") != [estado]:
+                raise ErroX("o endereço colado não é o desta autorização")
+            concluir(q)
+        with uma_vez:
+            if fim.get("erro"):
+                raise fim["erro"]
+            if not fim:
+                raise ErroX("autorização não concluída")
+            return fim["conta"]
+
+    # ------------------------------- ENVIO -----------------------------
+
+    def _api(self, metodo: str, caminho: str, **kw) -> dict:
+        """Para o que pode ser repetido sem risco; não serve para o post."""
+        import requests
+        falha = ""
+        for tentativa in (1, 2, 3, 4):
+            acesso = self._acesso()
+            try:
+                r = requests.request(
+                    metodo, f"{API}{caminho}", timeout=300,
+                    headers={"Authorization": f"Bearer {acesso}"}, **kw)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                falha = f"sem conexão ({type(e).__name__})"
+            else:
+                if r.ok:
+                    try:
+                        return r.json().get("data") or {}
+                    except ValueError:      # o append pode vir sem corpo
+                        return {}
+                falha = motivo(r)
+                if r.status_code == 401 and acesso != self._recusado:
+                    self._recusado = acesso     # renova e tenta de novo
+                    continue
+                if r.status_code < 500 and r.status_code != 429:
+                    break
+            if tentativa < 4:
+                self.p(f"  X: {falha}; tento de novo em {10 * tentativa}s")
+                time.sleep(10 * tentativa)
+        raise ErroX(falha)
+
+    def subir(self, arq: Path, tipo: str, categoria: str) -> str:
+        """Manda o arquivo e espera o X processar. Devolve o id da mídia."""
+        total = arq.stat().st_size
+        midia = self._api("POST", "/media/upload/initialize", json={
+            "media_type": tipo, "total_bytes": total,
+            "media_category": categoria}).get("id")
+        if not midia:
+            raise ErroX("o X não abriu o envio do arquivo")
+        with arq.open("rb") as f:
+            for n, dados in enumerate(iter(lambda: f.read(PEDACO), b"")):
+                self._api("POST", f"/media/upload/{midia}/append",
+                          data={"segment_index": str(n)},
+                          files={"media": ("parte", dados,
+                                           "application/octet-stream")})
+        info = self._api("POST", f"/media/upload/{midia}/finalize").get(
+            "processing_info")
+        inicio = time.time()
+        while info and info.get("state") != "succeeded":
+            if info.get("state") == "failed":
+                erro = info.get("error") or {}
+                raise ErroX("o X não conseguiu processar o arquivo: "
+                            f"{erro.get('message') or erro or 'sem motivo'}")
+            if time.time() - inicio > ESPERA_PROCESSAR:
+                raise ErroX("o X demorou demais para processar o arquivo")
+            time.sleep(min(max(int(info.get("check_after_secs") or 5), 1), 60))
+            info = self._api("GET", "/media/upload", params={
+                "command": "STATUS", "media_id": midia}).get("processing_info")
+        return midia
+
+    def postar(self, texto: str, midia: str, capa: str = "") -> dict:
+        """Publica o vídeo, com o rótulo de feito com IA. Um pedido só: sem
+        resposta clara, levanta SemConfirmacao em vez de repetir."""
+        import requests
+        acesso = self._acesso()     # antes: aqui um erro ainda é seguro
+        anexo = {"media_ids": [midia]}
+        if capa:
+            anexo["preview_media_id"] = capa
+        try:
+            r = requests.post(
+                f"{API}/tweets", timeout=120,
+                headers={"Authorization": f"Bearer {acesso}"},
+                json={"text": texto, "media": anexo, "made_with_ai": True})
+        except requests.RequestException as e:
+            raise SemConfirmacao(type(e).__name__)
+        if r.status_code == 400 and capa:
+            # pedido recusado, nada saiu: pode ser só a capa
+            self.p(f"  AVISO: o X recusou o post com a capa ({motivo(r)}); "
+                   "tento sem ela")
+            return self.postar(texto, midia)
+        if 400 <= r.status_code < 500:
+            raise ErroX(motivo(r))
+        try:
+            post = str(r.json()["data"]["id"])
+        except (ValueError, KeyError, TypeError):
+            raise SemConfirmacao(f"HTTP {r.status_code}, resposta inesperada")
+        return {"id": post, "url": f"https://x.com/{self.conta}/status/{post}"}
