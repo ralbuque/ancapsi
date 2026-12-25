@@ -271,6 +271,23 @@ VIDEO = {
     "automatico": False,        # True: gera E PAGA sozinho após a narração
 }
 
+# --- Frida Luxemburgo, a segunda apresentadora (apresentadoras.py) ---
+# Sátira: elogia o governo para criticá-lo. Desligada, a Sibila faz tudo.
+# Fazer um vídeo dela agora, mesmo desligada: python ancapsi.py roteiros frida
+# (sem voice_id, sai só o texto)
+FRIDA = {
+    "enabled": False,           # True: assume os horários abaixo
+    "horarios": [],             # ex.: ["12:00", "18:00"]. Horário que também
+                                # é da Sibila passa a ser da Frida
+    "voice_id": "",             # voz no ElevenLabs
+    "avatar_id": "",            # visual no HeyGen
+    # "ajustes": {"stability": 0.3, "style": 0.6},  # voz mais exagerada
+    # "motor": "avatar_iii",    # vazio = o mesmo de VIDEO
+    # "fracao": 0.35,           # parte do vídeo com ela na tela
+    # aviso na descrição do YouTube e na legenda do Instagram e do TikTok:
+    # "aviso_satira": "Este vídeo é uma sátira, com objetivo humorístico. ...",
+}
+
 # --- Imagens nos trechos sem a Sibila (imagens.py) ---
 # Sem chave nenhuma já usa a página da notícia e fotos do Wikimedia Commons.
 # Só as imagens:  python video.py imagens 1     (--refazer escolhe outras)

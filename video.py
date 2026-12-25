@@ -39,6 +39,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+import apresentadoras
 import imagens
 import narracao
 import roteiros
@@ -103,6 +104,8 @@ def configuracao() -> dict:
 class Produtor:
     def __init__(self, cfg: dict, gerador):
         self.cfg = {**PADROES, **(cfg or {})}
+        self.cfg_geral = self.cfg       # antes da troca de apresentadora
+        self.avatar_pedido = ""         # --avatar: vale mais que o config.py
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self.custo = 0.0
         self.img = imagens.Buscador(imagens.configuracao(), gerador)
@@ -111,6 +114,13 @@ class Produtor:
     def p(self, msg: str) -> None:
         for linha in str(msg).splitlines() or [""]:
             self.g._log(f"[vídeo] {linha}")
+
+    def vestir(self, rot: dict) -> None:
+        """Usa a voz, o avatar e o nome de quem apresenta este roteiro."""
+        self.cfg = apresentadoras.cfg_video(self.cfg_geral, rot)
+        if self.avatar_pedido:
+            self.cfg["avatar_id"] = self.avatar_pedido
+        self._look = None
 
     # ------------------------------ HEYGEN -----------------------------
 
@@ -148,6 +158,9 @@ class Produtor:
 
     def look(self) -> dict:
         """Dados do avatar escolhido. Falha aqui não custa nada."""
+        if not self.cfg["avatar_id"]:
+            raise ErroVideo("falta o avatar_id de "
+                            f"{self.cfg['nome']} no config.py")
         if self._look is None:
             self._look = self.api(
                 "GET", f"/v3/avatars/looks/{self.cfg['avatar_id']}")
@@ -227,6 +240,8 @@ class Produtor:
     def planejar(self, arq: Path, vai_pagar: bool = False) -> dict:
         """Decide os trechos e prepara o áudio do avatar. Se a narração não
         mudou, mantém a escolha anterior: o avatar já pago continua valendo."""
+        rot = json.loads(arq.read_text(encoding="utf-8"))
+        self.vestir(rot)
         base = f"{arq.stem}--{roteiros.slug(self.cfg['voz'])}"
         audio = arq.parent / "audio"
         mp3, dados, txt = (audio / f"{base}{e}"
@@ -256,7 +271,7 @@ class Produtor:
                  "final": pasta / f"{base}.mp4",
                  "palavras": nar["palavras"],
                  "na_tela": nar.get("na_tela"),
-                 "rot": json.loads(arq.read_text(encoding="utf-8"))}
+                 "rot": rot}
         chave = sha(nar["chave"], self.cfg["fracao"])
         try:
             est = json.loads(plano["arq"].read_text(encoding="utf-8"))
@@ -271,9 +286,10 @@ class Produtor:
             plano["wav"].unlink(missing_ok=True)
         plano["est"] = est
         total = est["trechos"][-1]["fim"]
+        quem = f"{self.cfg['nome'].split()[0].upper():<8}"
         for t in est["trechos"]:
             self.p(f"  {relogio(t['ini'])} a {relogio(t['fim'])} "
-                   f"{'SIBILA  ' if t['avatar'] else 'manchete'} "
+                   f"{quem if t['avatar'] else 'manchete'} "
                    f"{t['texto'][:60]}")
         dela = quadros_avatar(est) / FPS
         self.p(f"  ela aparece em {dela:.0f}s de {total / FPS:.0f}s "
@@ -627,6 +643,7 @@ class Produtor:
 
     def teste(self, arq: Path, motores: list) -> bool:
         """O mesmo começo de narração em cada modelo, para comparar."""
+        self.vestir(json.loads(arq.read_text(encoding="utf-8")))
         voz = roteiros.slug(self.cfg["voz"])
         mp3 = arq.parent / "audio" / f"{arq.stem}--{voz}.mp3"
         if not mp3.exists():
@@ -990,9 +1007,8 @@ def main() -> int:
     g = roteiros.Gerador(ancapsi.ROTEIROS, ancapsi.ANTHROPIC_API_KEY,
                          ancapsi.log, ancapsi.notify, ancapsi.CLOCK_UTC_OFFSET)
     cfg = configuracao()
-    if getattr(args, "avatar", None):
-        cfg["avatar_id"] = args.avatar
     v = Produtor(cfg, g)
+    v.avatar_pedido = getattr(args, "avatar", None) or ""
     try:
         if args.acao == "conferir":
             v.conferir()

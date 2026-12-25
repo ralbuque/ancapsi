@@ -116,6 +116,16 @@ Uso:
 - Refez um vídeo já enviado: o programa avisa e mostra o comando para enviar a versão nova (`--de-novo`). A antiga continua no canal até você tirá-la do ar no Studio.
 - Fazer tudo sozinho todo dia, do roteiro ao envio: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo.
 
+## Frida Luxemburgo, a segunda apresentadora
+
+Personagem de sátira: elogia o governo para criticá-lo. Vem desligada, e a Sibila continua com todos os horários.
+
+1. Copie o bloco `FRIDA` do `config.example.py` para o `config.py` e preencha `voice_id` (ElevenLabs) e `avatar_id` (HeyGen).
+2. Faça um vídeo de teste: `python ancapsi.py roteiros frida`. Funciona mesmo desligada. Sem `voice_id`, sai só o texto. Com `VIDEO["automatico"] = True`, ele segue até o YouTube, como não listado, e o avatar é cobrado.
+3. Se gostar, ponha os horários dela em `horarios` e mude `enabled` para `True`. Horário que também é da Sibila passa a ser da Frida.
+
+O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do TikTok; não aparece na tela. O tom sai de `REGRAS_FRIDA`, no `roteiros.py`, e do exemplo em `roteiros_frida.md`.
+
 ## Vídeos da Sibila no Instagram, TikTok e X
 
 O `redes.py` publica pela Ayrshare, em um perfil só do ANCAPSI. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
