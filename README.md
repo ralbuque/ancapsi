@@ -126,6 +126,18 @@ Personagem de sátira: elogia o governo para criticá-lo. Vem desligada, e a Sib
 
 O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do TikTok; não aparece na tela. O tom sai de `REGRAS_FRIDA`, no `roteiros.py`, e do exemplo em `roteiros_frida.md`.
 
+## Peter Turguniev, o avatar do Ricardo
+
+Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. Assume os vídeos das 12:00 e das 19:00 assim que tiver voz e avatar; até lá, a Sibila faz esses horários.
+
+1. Copie o bloco `PETER` do `config.example.py` para o `config.py`.
+2. `avatar_id`: rode `python video.py avatares` e copie o ID que aparece ao lado do nome.
+3. `voice_id`: clone a sua voz no ElevenLabs, rode `python narracao.py vozes` e copie o ID.
+4. Ponha as fotos da capa em `fotos/peter/`: PNG com fundo transparente, com a expressão no nome (`indignada.png`, `seria.png`...).
+5. Faça um vídeo de teste: `python ancapsi.py roteiros peter`. Com `VIDEO["automatico"] = True`, ele segue até o YouTube, como não listado, e o avatar é cobrado.
+
+Para mudar os horários, edite `horarios` no bloco. Para devolvê-los à Sibila, `"enabled": False`.
+
 ## Vídeos da Sibila no Instagram, TikTok e X
 
 O `redes.py` publica no Instagram e no TikTok pela Ayrshare, em um perfil só do ANCAPSI, e no X direto. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa (menos no X) e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.

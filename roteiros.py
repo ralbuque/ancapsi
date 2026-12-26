@@ -16,7 +16,7 @@ YouTube na hora. A cada horário:
 Nada é publicado: os roteiros são para o Ricardo ler e aprovar.
 Cada passo é mostrado no console e no log.txt com o prefixo [roteiros].
 Fazer um agora, além dos horários: python ancapsi.py roteiros
-O mesmo, com a Frida Luxemburgo:   python ancapsi.py roteiros frida
+Com outra pessoa:  python ancapsi.py roteiros frida   (ou peter)
 """
 import html
 import json
@@ -103,14 +103,28 @@ class Gerador:
         self.cfg = {**PADROES, **(cfg or {})}
         self.cfg["max_palavras"] = min(int(self.cfg["max_palavras"]),
                                        TETO_PALAVRAS)
-        dela, self.falta_frida = apresentadoras.horarios_frida()
-        try:
-            self.horarios_frida = ler_horarios(dela, "FRIDA")
-        except ValueError as e:     # não pode parar os vídeos da Sibila
-            self.horarios_frida, self.falta_frida = [], str(e)
-        self.horarios = ler_horarios([*self.cfg["horarios"],
-                                      *self.horarios_frida])
-        self.frida = False      # quem apresenta o vídeo em andamento
+        # horário: quem apresenta (o que não estiver aqui é da Sibila)
+        self.dono, self.avisos = {}, []
+        for quem in apresentadoras.PADROES:
+            nome = quem.capitalize()
+            try:
+                dele, falta = apresentadoras.horarios(quem)
+                dele = ler_horarios(dele, quem.upper())
+            except ValueError as e:     # não pode parar os vídeos da Sibila
+                dele, falta = [], str(e)
+            if falta:
+                self.avisos.append(f"{nome}: NÃO entra no ar, {falta}")
+            for h in dele:
+                if h in self.dono:
+                    self.avisos.append(f"{nome}: o horário das {h} já é de "
+                                       f"{self.dono[h].capitalize()}")
+                else:
+                    self.dono[h] = quem
+            meus = [h for h in dele if self.dono[h] == quem]
+            if meus:
+                self.avisos.append(f"{nome}: às {', '.join(meus)}")
+        self.horarios = ler_horarios([*self.cfg["horarios"], *self.dono])
+        self.quem = ""          # apresenta o vídeo em andamento; "" = Sibila
         self.api_key = api_key
         self._log = log
         self._notify = notify
@@ -120,6 +134,11 @@ class Gerador:
         self._sistema_cache = None
 
     # ------------------------------ BÁSICO -----------------------------
+
+    @property
+    def frida(self) -> bool:
+        """O texto é de sátira, com regras próprias."""
+        return self.quem == apresentadoras.FRIDA
 
     def p(self, msg: str) -> None:
         for linha in str(msg).splitlines() or [""]:
@@ -447,10 +466,12 @@ class Gerador:
         return dossie
 
     def escrever(self, pauta: dict, dossie: str, anteriores: list) -> dict:
-        # o da Frida já nasce na voz dela; o da Sibila é escrito para o Peter
-        # e adaptado na narração
-        apres, genero = ((apresentadoras.frida()["apresentacao"], "f")
-                         if self.frida else (self.cfg["apresentacao"], "m"))
+        # o da Frida e o do Peter já nascem na voz deles; o da Sibila é escrito
+        # para o Peter e adaptado na narração
+        apres, genero = self.cfg["apresentacao"], "m"
+        if self.quem:
+            b = apresentadoras.bloco(self.quem)
+            apres, genero = b["apresentacao"], b["genero"]
         chamada = montar_chamada(self.cfg, apres, genero, self.agora(),
                                  pauta["autor"])
         self.p(f"  chamada fixa ({contar_palavras(chamada)} palavras): "
@@ -552,8 +573,8 @@ class Gerador:
         pasta = SAIDA_DIR / f"{self.agora():%Y-%m-%d}"
         pasta.mkdir(parents=True, exist_ok=True)
         num = len(list(pasta.glob("*.md"))) + 1
-        if self.frida:          # as próximas etapas olham esta marca
-            rot["apresentadora"] = apresentadoras.FRIDA
+        if self.quem:           # as próximas etapas olham esta marca
+            rot["apresentadora"] = self.quem
         arq = pasta / f"{num:02d}-{slug(rot['titulo'])}.md"
         minutos = rot["palavras"] / PALAVRAS_POR_MINUTO
         linhas = [f"# {rot['titulo']}", "",
@@ -574,7 +595,7 @@ class Gerador:
         arq.write_text(texto, encoding="utf-8")
         self.p(f"Roteiro gravado em {arq}")
         canais = self._notify(
-            f"Roteiro {num}{' (Frida)' if self.frida else ''}: "
+            f"Roteiro {num}{f' ({self.quem.capitalize()})' if self.quem else ''}: "
             f"{rot['titulo'][:90]}", texto)
         if canais:
             self.p(f"Enviado por: {', '.join(canais)}")
@@ -593,8 +614,9 @@ class Gerador:
             self._log(f"ERRO na narração: {type(e).__name__}: {e}")
 
     def roteiros_recentes(self, qtd: int = 9, todos: bool = False) -> list:
-        """Últimos roteiros de quem apresenta agora (ou de todos), do mais
-        novo para o mais velho."""
+        """Últimos roteiros do mesmo estilo (ou todos), do mais novo para o
+        mais velho. A Sibila e o Peter contam juntos: o texto dos dois segue as
+        mesmas regras, e um repetiria as piadas do outro."""
         achados = []
         for a in sorted(SAIDA_DIR.glob("*/*.json"), reverse=True):
             if len(achados) == qtd:
@@ -609,9 +631,9 @@ class Gerador:
 
     # ----------------------------- EXECUÇÃO ----------------------------
 
-    def executar(self, manual: bool = False, frida: bool = False) -> int:
+    def executar(self, manual: bool = False, quem: str = "") -> int:
         """Faz (ou retoma) o roteiro do horário; manual faz um avulso, da
-        Sibila ou da Frida.
+        Sibila ou de "quem".
         Nunca levanta exceção. Retorna quantos foram entregues."""
         try:
             SAIDA_DIR.mkdir(exist_ok=True)
@@ -619,21 +641,21 @@ class Gerador:
                 if not livre:
                     self.p("Já há uma geração em andamento; não começo outra.")
                     return 0
-                return self._executar(manual, frida)
+                return self._executar(manual, quem)
         except Exception as e:      # noqa: BLE001 — não pode afetar o resto
             self.erro(f"{type(e).__name__}: {e}")
             return 0
 
-    def _executar(self, manual: bool, frida: bool = False) -> int:
+    def _executar(self, manual: bool, quem: str = "") -> int:
         inicio, self.custo, self._sistema_cache = time.time(), 0.0, None
         estado = self.carregar_estado()
         dia = estado["dia"] = self._dia(estado)
         vagas = dia["vagas"]
-        avulso = f"{AVULSO}-frida" if frida else AVULSO
+        avulso = f"{AVULSO}-{quem}" if quem else AVULSO
         horario = avulso if manual else self.proximo_horario(dia)
         if not horario:         # outra execução fez antes de a trava soltar
             return 0
-        self.frida = frida if manual else horario in self.horarios_frida
+        self.quem = quem if manual else self.dono.get(horario, "")
         self._pulados(vagas)
         if manual and vagas.get(avulso, {}).get("concluido"):
             del vagas[avulso]
@@ -646,7 +668,7 @@ class Gerador:
                + ("vídeo avulso" if manual else f"vídeo das {horario} "
                   f"({self.horarios.index(horario) + 1} de "
                   f"{len(self.horarios)})")
-               + (" | FRIDA" if self.frida else "")
+               + (f" | {self.quem.upper()}" if self.quem else "")
                + f" | tentativa {vaga['tentativas']} | "
                f"limite de {self.cfg['max_palavras']} palavras")
         entregues = 0

@@ -288,6 +288,22 @@ FRIDA = {
     # "aviso_satira": "Este vídeo é uma sátira, com objetivo humorístico. ...",
 }
 
+# --- Peter Turguniev, o seu próprio avatar (apresentadoras.py) ---
+# Assume os horários abaixo assim que tiver voice_id e avatar_id; até lá, a
+# Sibila faz esses vídeos. O texto segue as mesmas regras do dela.
+# Achar os IDs:  python video.py avatares   e   python narracao.py vozes
+# Fazer um vídeo dele agora:  python ancapsi.py roteiros peter
+PETER = {
+    "enabled": True,            # False: os horários voltam para a Sibila
+    "horarios": ["12:00", "19:00"],
+    "voice_id": "",             # clone da sua voz no ElevenLabs
+    "avatar_id": "",            # visual no HeyGen
+    # "ajustes": {"stability": 0.5, "similarity_boost": 0.75},
+    # "motor": "avatar_iii",    # vazio = o mesmo de VIDEO
+    # "cabeca": 360,            # na capa: maior = rosto maior
+    # fotos da capa: fotos/peter/, PNG transparente, nome = expressão
+}
+
 # --- Imagens nos trechos sem a Sibila (imagens.py) ---
 # Sem chave nenhuma já usa a página da notícia e fotos do Wikimedia Commons.
 # Só as imagens:  python video.py imagens 1     (--refazer escolhe outras)

@@ -85,8 +85,7 @@ class ErroNarracao(Exception):
 def configuracao() -> dict:
     import config
     cfg = {**PADROES, **(getattr(config, "NARRACAO", None) or {})}
-    cfg["vozes"] = {**cfg["vozes"],
-                    apresentadoras.FRIDA: apresentadoras.voz_frida()}
+    cfg["vozes"] = {**cfg["vozes"], **apresentadoras.vozes()}
     return cfg
 
 
@@ -232,8 +231,8 @@ class Narrador:
 
     def usar(self, rot: dict) -> list:
         """Vozes de um roteiro, quando nenhuma é pedida."""
-        return ([apresentadoras.FRIDA] if apresentadoras.da_frida(rot)
-                else self.cfg["usar"])
+        quem = apresentadoras.de_quem(rot)
+        return [quem] if quem else self.cfg["usar"]
 
     def vozes(self, nomes: list = None) -> list:
         """Vozes pedidas: [(nome, configuração)]."""
@@ -288,10 +287,10 @@ class Narrador:
                    "para refazer a partir do roteiro)")
             texto = txt.read_text(encoding="utf-8")
         else:
-            # o texto da Frida já foi escrito na voz dela
-            dela = nome == apresentadoras.FRIDA and apresentadoras.da_frida(rot)
-            if not dela and (voz.get("genero") == "f"
-                             or voz.get("apresentacao")):
+            # o texto da Frida e o do Peter já foram escritos na voz deles
+            pronto = nome == apresentadoras.de_quem(rot)
+            if not pronto and (voz.get("genero") == "f"
+                               or voz.get("apresentacao")):
                 texto = self.adaptar(rot, voz)
             else:
                 self.p("  texto original, sem adaptação")
@@ -419,9 +418,10 @@ def narrar_novo(gerador, arq_md: Path) -> None:
             "desligada: sem NARRACAO[\"api_key\"] no config.py")
         return
     rot = json.loads(arq_md.with_suffix(".json").read_text(encoding="utf-8"))
-    if (apresentadoras.da_frida(rot)
-            and not apresentadoras.frida()["voice_id"]):
-        n.p("falta FRIDA[\"voice_id\"] no config.py: fico só no texto")
+    quem = apresentadoras.de_quem(rot)
+    if quem and not apresentadoras.bloco(quem)["voice_id"]:
+        n.p(f"falta {quem.upper()}[\"voice_id\"] no config.py: fico só no "
+            "texto")
         return
     n.narrar(arq_md.with_suffix(".json"))
     n.mostrar_saldo()
