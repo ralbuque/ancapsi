@@ -128,7 +128,7 @@ O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do 
 
 ## Peter Turguniev, o avatar do Ricardo
 
-Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. Assume os vídeos das 12:00 e das 19:00 assim que tiver voz e avatar; até lá, a Sibila faz esses horários.
+Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. Assume os vídeos das 15:00 e das 19:00 assim que tiver voz e avatar; até lá, a Sibila faz esses horários.
 
 1. Copie o bloco `PETER` do `config.example.py` para o `config.py`.
 2. `avatar_id`: rode `python video.py avatares` e copie o ID que aparece ao lado do nome.
