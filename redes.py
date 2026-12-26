@@ -222,6 +222,7 @@ class Publicador:
         base, pasta = f"{arq.stem}--{voz}", arq.parent / "video"
         plano = {"base": base, "pasta": pasta, "mp4": pasta / f"{base}.mp4",
                  "capa": pasta / f"{base}--capa.jpg",
+                 "capa_redes": pasta / f"{base}--capa-redes.jpg",
                  "arq": pasta / f"{base}--redes.json",
                  "rot": rot}
         if not plano["mp4"].exists():
@@ -460,8 +461,13 @@ class Publicador:
 
     def _subir_capa(self, plano: dict) -> str:
         """Sem capa, a rede usa o primeiro quadro: não impede o vídeo."""
-        capa = plano["capa"]
+        capa, redes = plano["capa"], plano["capa_redes"]
         try:
+            # a versão com a frase mais alta, se a capa não foi trocada à mão
+            feita = plano["yt"].get("capa_feita") or {}
+            if (redes.exists()
+                    and feita.get("tamanho") == capa.stat().st_size):
+                capa = redes
             # o Instagram só aceita JPEG, e a capa pode ter sido trocada
             if capa.read_bytes()[:2] != b"\xff\xd8":
                 raise ErroRedes("não é JPEG")

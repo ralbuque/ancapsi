@@ -13,6 +13,7 @@ YouTube Studio. A autorização pedida ao Google nem permite mudar isso depois.
 
 Saída em roteiros/AAAA-MM-DD/video/:
   <roteiro>--<voz>--capa.jpg       thumbnail; pode ser trocada por outra
+  <roteiro>--<voz>--capa-redes.jpg a do Instagram e do TikTok, frase mais alta
   <roteiro>--<voz>--youtube.json   título, frase da capa e id do vídeo
 
 Comandos (sem número, valem para todos os roteiros do último dia):
@@ -274,6 +275,7 @@ class Enviador:
                  "mp4": pasta / f"{base}.mp4",
                  "avatar": pasta / f"{base}--avatar.mp4",
                  "capa": pasta / f"{base}--capa.jpg",
+                 "capa_redes": pasta / f"{base}--capa-redes.jpg",
                  "arq": pasta / f"{base}--youtube.json",
                  "rot": rot, "roteiro": arq,
                  "falado": arq.parent / "audio" / f"{base}.txt"}
@@ -414,7 +416,8 @@ class Enviador:
                                 "envio.py preparar "
                                 f"{como_pedir(plano['roteiro'])} --nova-capa")
                     chave = ""      # a próxima rodada tenta de novo
-                self._guardar_capa(plano, parte, chave)
+                self._guardar_capa(plano, parte, chave,
+                                   parte.with_name(capas.REDES_NOVA))
                 return
             except Exception as e:      # noqa: BLE001 — a simples serve
                 self.g._log(f"ERRO na capa nova, uso a simples: "
@@ -435,8 +438,13 @@ class Enviador:
              parte.name], plano["pasta"])
         self._guardar_capa(plano, parte, chave)
 
-    def _guardar_capa(self, plano: dict, parte: Path, chave: str) -> None:
+    def _guardar_capa(self, plano: dict, parte: Path, chave: str,
+                      redes: Path = None) -> None:
         capa, est = plano["capa"], plano["est"]
+        if redes:               # a mesma, com a frase mais alta (redes.py)
+            redes.replace(plano["capa_redes"])
+        else:
+            plano["capa_redes"].unlink(missing_ok=True)
         parte.replace(capa)
         est["capa_feita"] = {"chave": chave, "tamanho": capa.stat().st_size}
         gravar(plano)

@@ -33,11 +33,17 @@ import video
 FOTOS = roteiros.BASE_DIR / "fotos"
 L, A = 1080, 1920
 # muda quando o desenho muda: a capa é refeita com o mesmo fundo, sem pagar outro
-DESENHO = 3
+DESENHO = 4
 CABECA = 470                    # largura da cabeça dela, com o cabelo
 TOPO, FIM_CORPO = 420, 1560     # em 1560 a cor do assunto já cobre tudo
+# distância da frase até o pé da capa. No YouTube, embaixo dela só vai o número
+# de visualizações. O Instagram corta a capa em 3:4 na página do perfil (somem
+# 240 pontos em cima e 240 embaixo): a versão dele e do TikTok sai mais alta
+PE, PE_REDES = 160, 240
+REDES_NOVA = "capa-redes-nova.jpg"
 TENTATIVAS = 3                  # imagens pagas por capa, no máximo
 DO_VIDEO = 6                    # imagens do vídeo comparadas, se faltar a paga
+FIM_CONTORNO = 1400             # o contorno branco dela some até aqui
 CREDITO_IA = "Fundo: imagem de IA"
 # imagem do vídeo, que é deitada: tamanho mínimo para cobrir a largura toda com
 # o meio dela no lado livre, da faixa até onde a cor já cobre tudo
@@ -264,7 +270,8 @@ def do_video(plano: dict) -> list:
 
 def desenhar(plano: dict, visual: dict, saida: Path, fonte: str,
              gerador, p) -> None:
-    """Desenha a capa em `saida`. Levanta erro se não der. Deixa em
+    """Desenha a capa em `saida`, e a do Instagram e do TikTok ao lado, em
+    REDES_NOVA. Levanta erro se não der. Deixa em
     visual["sem_imagem"] se o tema ficou sem imagem."""
     pasta, base, rot = plano["pasta"], plano["base"], plano["rot"]
     foto = caixa = None
@@ -277,6 +284,9 @@ def desenhar(plano: dict, visual: dict, saida: Path, fonte: str,
 
     def compor(destino: Path, fundo: Path = None, credito: str = "",
                inteira: bool = True) -> None:
+        if destino == saida:
+            _compor(plano, visual, saida.with_name(REDES_NOVA), fonte, foto,
+                    caixa, fundo, credito, inteira, PE_REDES)
         _compor(plano, visual, destino, fonte, foto, caixa, fundo, credito,
                 inteira)
 
@@ -356,12 +366,14 @@ def desenhar(plano: dict, visual: dict, saida: Path, fonte: str,
 
 
 def _compor(plano: dict, visual: dict, saida: Path, fonte: str, foto: Path,
-            caixa: tuple, fundo: Path, credito: str, inteira: bool) -> None:
+            caixa: tuple, fundo: Path, credito: str, inteira: bool,
+            pe: int = PE) -> None:
     pasta, base, cor = plano["pasta"], plano["base"], cor_de(
         visual["assunto"])
     ass = pasta / f"{base}--capa.ass"
     ass.write_text(texto_ass(plano["est"]["capa"], visual["assunto"],
-                             data_curta(pasta.parent.name), fonte, credito),
+                             data_curta(pasta.parent.name), fonte, credito,
+                             pe),
                    encoding="utf-8")
     cheia = (f"scale={L}:{A}:force_original_aspect_ratio=increase,"
              f"crop={L}:{A},setsar=1")
@@ -394,8 +406,11 @@ def _compor(plano: dict, visual: dict, saida: Path, fonte: str, foto: Path,
               f"pad={w + 2 * margem}:{h + 2 * margem}:{margem}:{margem}:"
               "black@0,split[p][q];"
               # contorno branco: destaca do fundo e esconde falha do recorte
-              "[q]alphaextract,gblur=sigma=7,lut=y='clip((val-40)*6,0,255)'"
-              "[m];"
+              # some antes dos vãos entre os braços e o corpo, que ele encheria
+              # de branco
+              "[q]alphaextract,gblur=sigma=7,lut=y='clip((val-40)*6,0,255)',"
+              f"geq=lum='lum(X,Y)*clip(({FIM_CONTORNO - TOPO + margem}-Y)/200"
+              ",0,1)'[m];"
               f"color=white:s={w + 2 * margem}x{h + 2 * margem}[c];"
               "[c][m]alphamerge[o];"
               f"[b][o]overlay={lado - margem}:{TOPO - margem}:"
@@ -442,7 +457,7 @@ def quebrar(frase: str, largura: int = 940, altura: int = 470) -> tuple:
 
 # "YCbCr Matrix: None": sem isso o FFmpeg novo, o do servidor, desbota as cores
 def texto_ass(frase: str, assunto: str, data: str, fonte: str,
-              credito: str) -> str:
+              credito: str, pe: int = PE) -> str:
     corpo, linhas = quebrar(frase)
     linhas[-1] = r"{\c&H00D7FF&}" + linhas[-1]
     c = cor_de(assunto)
@@ -473,7 +488,7 @@ OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, \
 ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, \
 MarginR, MarginV, Encoding
 Style: Frase,{fonte},{corpo},&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,\
-100,0,0,1,7,3,2,60,60,240,1
+100,0,0,1,7,3,2,60,60,{pe},1
 Style: Topo,{fonte},84,&H001F1510,0,&H00000000,&H80000000,-1,0,0,0,100,100,0,\
 0,1,0,0,4,0,0,0,1
 Style: Aviso,{fonte},30,&H00FFFFFF,0,&H00000000,&H80000000,0,0,0,0,100,100,0,\
