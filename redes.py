@@ -362,15 +362,9 @@ class Publicador:
                     self.p("  X: já estava publicado")
                     return feito
             midia = self.x.subir(plano["mp4"], "video/mp4", "tweet_video")
-            capa = ""
-            try:                # sem capa, o X usa o primeiro quadro
-                capa = self.x.subir(plano["capa"], "image/jpeg",
-                                    "tweet_image")
-            except (OSError, x_direto.ErroX) as e:
-                self.p(f"  AVISO: X sem a capa ({e})")
             est["x"] = {"situacao": "enviando", "texto": texto}
             envio.gravar(plano)     # daqui em diante, cair não duplica
-            return self.x.postar(texto, midia, capa)
+            return self.x.postar(texto, midia)
         except x_direto.ErroX as e:
             raise ErroRedes(str(e))
         except x_direto.SemConfirmacao as e:

@@ -352,26 +352,25 @@ class ClienteX:
                 return feito
         return {}
 
-    def postar(self, texto: str, midia: str, capa: str = "") -> dict:
-        """Publica o vídeo, com o rótulo de feito com IA. O X às vezes
+    def postar(self, texto: str, midia: str) -> dict:
+        """Publica o vídeo, com o rótulo de feito com IA e sem capa: com
+        "preview_media_id" o X respondeu 503 nas duas vezes. O X às vezes
         responde 503, tenha ou não publicado: antes de repetir, procura o
         post na conta. Sem conseguir conferir, levanta SemConfirmacao."""
         import requests
         falha = ""
-        # a mesma chave só vale para o mesmo pedido; o X trata como garantia
-        # parcial, por isso a conferência na conta continua necessária
-        chaves = {True: secrets.token_hex(16), False: secrets.token_hex(16)}
+        # para o X, a chave é garantia parcial: por isso também a conferência
+        # na conta
+        chave = secrets.token_hex(16)
         for tentativa in range(1, 4):
             acesso = self._acesso()     # antes: aqui um erro ainda é seguro
-            anexo = {"media_ids": [midia]}
-            if capa:
-                anexo["preview_media_id"] = capa
             try:
                 r = requests.post(
                     f"{API}/tweets", timeout=120,
                     headers={"Authorization": f"Bearer {acesso}",
-                             "Idempotency-Key": chaves[bool(capa)]},
-                    json={"text": texto, "media": anexo, "made_with_ai": True})
+                             "Idempotency-Key": chave},
+                    json={"text": texto, "media": {"media_ids": [midia]},
+                          "made_with_ai": True})
             except requests.RequestException as e:
                 falha = f"sem conexão ({type(e).__name__})"
             else:
@@ -381,12 +380,6 @@ class ClienteX:
                     except (ValueError, KeyError, TypeError):
                         pass
                 falha = motivo(r)
-                if r.status_code == 400 and capa:
-                    # pedido recusado, nada saiu: pode ser só a capa
-                    self.p(f"  AVISO: o X recusou o post com a capa ({falha});"
-                           " tento sem ela")
-                    capa = ""
-                    continue
                 repetido = (r.status_code == 403 and tentativa > 1
                             and "duplicate" in falha.lower())
                 if 400 <= r.status_code < 500 and not repetido:
@@ -397,7 +390,6 @@ class ClienteX:
             feito = self._saiu(texto)
             if feito:
                 return feito
-            capa = ""           # a capa pode ser a causa do erro
             if tentativa < 3:
-                self.p("  X: não saiu; tento de novo, sem a capa")
+                self.p("  X: não saiu; tento de novo")
         raise ErroX(f"{falha}. Tentei 3 vezes e conferi na conta: não saiu")
