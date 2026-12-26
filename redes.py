@@ -353,7 +353,14 @@ class Publicador:
         """Sobe e publica no X. "enviando" só é gravado na hora do post:
         queda durante a subida do arquivo não deixa dúvida."""
         est = plano["est"]["redes"]
+        antes = est.get("x") or {}
         try:
+            if antes.get("situacao") == "enviando":
+                # ficou na dúvida da outra vez: pode já estar na conta
+                feito = self.x.procurar(antes.get("texto") or texto, VALIDADE)
+                if feito:
+                    self.p("  X: já estava publicado")
+                    return feito
             midia = self.x.subir(plano["mp4"], "video/mp4", "tweet_video")
             capa = ""
             try:                # sem capa, o X usa o primeiro quadro
@@ -361,7 +368,7 @@ class Publicador:
                                     "tweet_image")
             except (OSError, x_direto.ErroX) as e:
                 self.p(f"  AVISO: X sem a capa ({e})")
-            est["x"] = {"situacao": "enviando"}
+            est["x"] = {"situacao": "enviando", "texto": texto}
             envio.gravar(plano)     # daqui em diante, cair não duplica
             return self.x.postar(texto, midia, capa)
         except x_direto.ErroX as e:
