@@ -41,13 +41,23 @@ CREDITO_IA = "Fundo: imagem de IA"
 # o meio dela no lado livre, da faixa até onde a cor já cobre tudo
 FOTO_L, FOTO_A = 1600, 1400
 RECENTES = 9                    # capas anteriores que a nova não deve repetir
-# assunto: cor da faixa e do rodapé
+# assuntos e cores do canal principal (lista do Ricardo, 26/12/2026):
+# (cor da faixa e do rodapé, o que entra)
 ASSUNTOS = {
-    "Impostos": "A3201A", "Economia": "0E6B4F", "Congresso": "1B4F9C",
-    "Governo": "7A2E0E", "Justiça": "5B2A86", "Eleições": "0B6E8A",
-    "Energia": "9A5B00", "Agro": "3F6B12", "Empresas": "34495E",
-    "Tecnologia": "3730A3", "Segurança": "7F1D3F", "Liberdade": "00695C",
-    "Mundo": "14506B", "Cidades": "6B4E16", "Saúde": "A02C5A",
+    "Libertarianismo": ("F5C400", "bitcoin, criptomoedas, teoria das "
+                        "bandeiras e como fugir do governo"),
+    "Cultura": ("A678D0", "educação, esporte, jogos, comportamento"),
+    "Direito": ("5B2A86", "STF, julgamentos, discussões jurídicas"),
+    "Economia": ("DB6200", "trabalhismo, planos econômicos, mercado"),
+    "Geopolítica": ("0097AC", "qualquer tema político do exterior, mesmo "
+                    "econômico, como o governo Milei"),
+    "Política": ("2E7D32", "política brasileira em geral"),
+    "Socialismo": ("B71C1C", "críticas a Lula, a impostos e à esquerda "
+                   "brasileira"),
+    "Tecnologia": ("4F6B87", "bugs, normas técnicas, inteligência "
+                   "artificial"),
+    "Outros": ("666666", "o que não couber nos demais: tragédia, ação "
+               "policial, pandemia"),
 }
 MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
 
@@ -125,7 +135,10 @@ def regras(rot: dict) -> str:
 
 Além da frase, escolha o visual, para cada thumbnail ser reconhecida de \
 relance entre as outras do canal:
-- "assunto": o que melhor resume a notícia.
+- "assunto": a categoria da notícia. Se couber em duas, vale a mais \
+específica: exterior é sempre Geopolítica, e imposto ou crítica a Lula é \
+Socialismo, não Economia nem Política. Categorias:
+""" + "\n".join(f"  {k}: {v[1]}." for k, v in ASSUNTOS.items()) + """
 - "fundos": três opções bem diferentes entre si, da melhor para a pior. Cada \
 uma é a descrição, em inglês, até 25 palavras, de uma foto realista que \
 mostre o tema: um objeto ou lugar concreto, grande e fácil de reconhecer em \
@@ -342,8 +355,8 @@ def desenhar(plano: dict, visual: dict, saida: Path, fonte: str,
 
 def _compor(plano: dict, visual: dict, saida: Path, fonte: str, foto: Path,
             caixa: tuple, fundo: Path, credito: str, inteira: bool) -> None:
-    pasta, base, cor = plano["pasta"], plano["base"], ASSUNTOS[
-        visual["assunto"]]
+    pasta, base, cor = plano["pasta"], plano["base"], cor_de(
+        visual["assunto"])
     ass = pasta / f"{base}--capa.ass"
     ass.write_text(texto_ass(plano["est"]["capa"], visual["assunto"],
                              data_curta(pasta.parent.name), fonte, credito),
@@ -397,6 +410,11 @@ def _compor(plano: dict, visual: dict, saida: Path, fonte: str, foto: Path,
                              saida.name], pasta)
 
 
+def cor_de(assunto: str) -> str:
+    """RRGGBB. Capa feita com a lista antiga de assuntos fica cinza."""
+    return ASSUNTOS.get(assunto, ASSUNTOS["Outros"])[0]
+
+
 def data_curta(pasta: str) -> str:
     m = re.fullmatch(r"\d{4}-(\d\d)-(\d\d)", pasta)
     return f"{int(m[2])} {MESES[int(m[1]) - 1]}" if m else ""
@@ -424,13 +442,19 @@ def texto_ass(frase: str, assunto: str, data: str, fonte: str,
               credito: str) -> str:
     corpo, linhas = quebrar(frase)
     linhas[-1] = r"{\c&H00D7FF&}" + linhas[-1]
-    c = ASSUNTOS[assunto]
+    c = cor_de(assunto)
+    # letra escura na faixa clara; e menor, se o nome for comprido
+    clara = sum(int(c[i:i + 2], 16) * p for i, p in
+                ((0, .3), (2, .59), (4, .11))) > 170
+    topo = r"\c&H1F1510&" if clara else ""
+    letra = min(84, int(650 / (0.70 * len(assunto))))
     cor = f"&H{c[4:6]}{c[2:4]}{c[0:2]}&"
     ev = "Dialogue: {},0:00:00.00,9:00:00.00,{},,0,0,0,,{}\n"
     texto = (ev.format(0, "Forma", rf"{{\pos(0,0)\c{cor}\p1}}m 0 0 l {L} 0 "
                        rf"{L} 170 0 170{{\p0}}")
-             + ev.format(1, "Topo", r"{\an4\pos(60,88)}" + assunto.upper())
-             + ev.format(1, "Topo", rf"{{\an6\pos({L - 60},88)}}"
+             + ev.format(1, "Topo", rf"{{\an4\pos(60,88)\fs{letra}{topo}}}"
+                         + assunto.upper())
+             + ev.format(1, "Topo", rf"{{\an6\pos({L - 60},88){topo}}}"
                          + data.upper())
              + ev.format(1, "Frase", r"\N".join(linhas)))
     if credito:
