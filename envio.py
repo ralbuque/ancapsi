@@ -275,7 +275,7 @@ class Enviador:
                  "avatar": pasta / f"{base}--avatar.mp4",
                  "capa": pasta / f"{base}--capa.jpg",
                  "arq": pasta / f"{base}--youtube.json",
-                 "rot": rot,
+                 "rot": rot, "roteiro": arq,
                  "falado": arq.parent / "audio" / f"{base}.txt"}
         if not plano["mp4"].exists():
             raise ErroEnvio(f"falta o vídeo {plano['mp4'].name}. Faça com: "
@@ -392,7 +392,7 @@ class Enviador:
         fonte = plano["avatar"] if plano["avatar"].exists() else plano["mp4"]
         visual = est.get("visual")
         chave = video.sha(est["capa"], fonte.stat().st_size, "9:16",
-                          *([[visual.get(k) for k in ("assunto", "fundo",
+                          *([[visual.get(k) for k in ("assunto", "fundos",
                                                      "foto")]]
                             if visual else []))
         if capa.exists():
@@ -408,6 +408,12 @@ class Enviador:
             try:
                 capas.desenhar(plano, visual, parte,
                                video.configuracao()["fonte"], self.g, self.p)
+                if visual.get("sem_imagem"):
+                    self.g._log("ERRO na capa: ficou sem imagem do tema: "
+                                f"{plano['base']}. Para tentar outra: py -3.12 "
+                                "envio.py preparar "
+                                f"{como_pedir(plano['roteiro'])} --nova-capa")
+                    chave = ""      # a próxima rodada tenta de novo
                 self._guardar_capa(plano, parte, chave)
                 return
             except Exception as e:      # noqa: BLE001 — a simples serve
@@ -615,6 +621,8 @@ class Enviador:
             linhas.append("Versão anterior, ainda no canal se você não a "
                           f"tirou: {studio(est['anteriores'][-1])}")
         linhas += ["", "Conferir antes de publicar:"]
+        if (est.get("visual") or {}).get("sem_imagem"):
+            linhas.append("- A capa ficou sem imagem do tema.")
         linhas += [f"- {c}" for c in rot.get("conferir") or
                    ["Nada a destacar."]]
         canais = self.g._notify(f"Vídeo para aprovar: {est['titulo'][:80]}",
