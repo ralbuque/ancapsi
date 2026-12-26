@@ -12,6 +12,7 @@ há uma trava para o programa e um comando manual não renovarem juntos.
 """
 import base64
 import hashlib
+import html
 import json
 import os
 import secrets
@@ -33,6 +34,7 @@ TOKEN_FILE = roteiros.BASE_DIR / "x_token.json"
 TRAVA_FILE = roteiros.BASE_DIR / "x_token.lock"
 PEDACO = 4 * 1024 * 1024        # o X aceita até 8 MB por pedaço
 ESPERA_PROCESSAR = 20 * 60
+ESPERAS_CONFERIR = (15, 45)     # segundos até o post aparecer na conta
 
 
 class ErroX(Exception):
@@ -319,30 +321,83 @@ class ClienteX:
                 "command": "STATUS", "media_id": midia}).get("processing_info")
         return midia
 
+    def procurar(self, texto: str, segundos: int) -> dict:
+        """O post com este texto na nossa conta, ou {}. US$ 0,001 por post
+        lido."""
+        desde = time.gmtime(time.time() - segundos)
+        achados = self._api(
+            "GET", f"/users/{self._guardado()['conta_id']}/tweets", params={
+                "max_results": 50,
+                "start_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", desde)})
+        for post in achados or []:
+            # o X troca & por &amp; e põe o link do vídeo no fim
+            if html.unescape(post.get("text", "")).startswith(texto):
+                return self._feito(post["id"])
+        return {}
+
+    def _feito(self, post) -> dict:
+        return {"id": str(post),
+                "url": f"https://x.com/{self.conta}/status/{post}"}
+
+    def _saiu(self, texto: str) -> dict:
+        """Depois de uma resposta duvidosa: o post pode demorar a aparecer."""
+        for espera in ESPERAS_CONFERIR:
+            time.sleep(espera)
+            try:
+                feito = self.procurar(texto, 15 * 60)
+            except ErroX as e:
+                raise SemConfirmacao(f"não consegui conferir na conta: {e}")
+            if feito:
+                self.p("  X: conferido na conta, o post saiu")
+                return feito
+        return {}
+
     def postar(self, texto: str, midia: str, capa: str = "") -> dict:
-        """Publica o vídeo, com o rótulo de feito com IA. Um pedido só: sem
-        resposta clara, levanta SemConfirmacao em vez de repetir."""
+        """Publica o vídeo, com o rótulo de feito com IA. O X às vezes
+        responde 503, tenha ou não publicado: antes de repetir, procura o
+        post na conta. Sem conseguir conferir, levanta SemConfirmacao."""
         import requests
-        acesso = self._acesso()     # antes: aqui um erro ainda é seguro
-        anexo = {"media_ids": [midia]}
-        if capa:
-            anexo["preview_media_id"] = capa
-        try:
-            r = requests.post(
-                f"{API}/tweets", timeout=120,
-                headers={"Authorization": f"Bearer {acesso}"},
-                json={"text": texto, "media": anexo, "made_with_ai": True})
-        except requests.RequestException as e:
-            raise SemConfirmacao(type(e).__name__)
-        if r.status_code == 400 and capa:
-            # pedido recusado, nada saiu: pode ser só a capa
-            self.p(f"  AVISO: o X recusou o post com a capa ({motivo(r)}); "
-                   "tento sem ela")
-            return self.postar(texto, midia)
-        if 400 <= r.status_code < 500:
-            raise ErroX(motivo(r))
-        try:
-            post = str(r.json()["data"]["id"])
-        except (ValueError, KeyError, TypeError):
-            raise SemConfirmacao(f"HTTP {r.status_code}, resposta inesperada")
-        return {"id": post, "url": f"https://x.com/{self.conta}/status/{post}"}
+        falha = ""
+        # a mesma chave só vale para o mesmo pedido; o X trata como garantia
+        # parcial, por isso a conferência na conta continua necessária
+        chaves = {True: secrets.token_hex(16), False: secrets.token_hex(16)}
+        for tentativa in range(1, 4):
+            acesso = self._acesso()     # antes: aqui um erro ainda é seguro
+            anexo = {"media_ids": [midia]}
+            if capa:
+                anexo["preview_media_id"] = capa
+            try:
+                r = requests.post(
+                    f"{API}/tweets", timeout=120,
+                    headers={"Authorization": f"Bearer {acesso}",
+                             "Idempotency-Key": chaves[bool(capa)]},
+                    json={"text": texto, "media": anexo, "made_with_ai": True})
+            except requests.RequestException as e:
+                falha = f"sem conexão ({type(e).__name__})"
+            else:
+                if r.ok:
+                    try:
+                        return self._feito(r.json()["data"]["id"])
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                falha = motivo(r)
+                if r.status_code == 400 and capa:
+                    # pedido recusado, nada saiu: pode ser só a capa
+                    self.p(f"  AVISO: o X recusou o post com a capa ({falha});"
+                           " tento sem ela")
+                    capa = ""
+                    continue
+                repetido = (r.status_code == 403 and tentativa > 1
+                            and "duplicate" in falha.lower())
+                if 400 <= r.status_code < 500 and not repetido:
+                    raise ErroX(falha)
+                falha += f" [{r.headers.get('x-request-id', 'sem id')}]"
+            self.p(f"  X: resposta duvidosa ao post: {falha}; confiro na "
+                   "conta se saiu")
+            feito = self._saiu(texto)
+            if feito:
+                return feito
+            capa = ""           # a capa pode ser a causa do erro
+            if tentativa < 3:
+                self.p("  X: não saiu; tento de novo, sem a capa")
+        raise ErroX(f"{falha}. Tentei 3 vezes e conferi na conta: não saiu")

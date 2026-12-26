@@ -281,8 +281,12 @@ igual a `VOLTA`. O código da volta vale 30 s: é trocado na hora, sem esperar o
 Enter. O acesso dura 2 h; a chave de renovação (~6 meses) só vale uma vez, por
 isso é gravada antes do uso e há trava entre processos. Trava de conta: o @ e o
 número da conta ficam no token e são comparados com `contas["x"]` e com o número
-no início do `X_ACCESS_TOKEN` do canal principal, sem gastar crédito. O post é um
-pedido só, com `made_with_ai`; sem resposta clara, fica "enviando" e não repete.
+no início do `X_ACCESS_TOKEN` do canal principal, sem gastar crédito. O post vai com
+`made_with_ai`. O X às vezes responde 503 ao post (aconteceu no 1º real, em
+26/12/2026): `postar()` procura o texto na conta (US$ 0,001 por post lido) e só
+repete, até 3 vezes e sem a capa, se ele não estiver lá. A `Idempotency-Key` vai
+junto, mas o X não a garante para todo app. Se nem a conferência funcionar, fica
+"enviando" e não repete; `--de-novo` procura na conta antes de publicar.
 O X vai antes da Ayrshare, e erro de um lado não segura o outro. `x_premium`,
 se ainda estiver no config.py, é ignorado. `publicar N --rede x --de-novo`
 publica os pulados.
