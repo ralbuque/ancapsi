@@ -33,7 +33,7 @@ import video
 FOTOS = roteiros.BASE_DIR / "fotos"
 L, A = 1080, 1920
 # muda quando o desenho muda: a capa é refeita com o mesmo fundo, sem pagar outro
-DESENHO = 2
+DESENHO = 3
 CABECA = 470                    # largura da cabeça dela, com o cabelo
 TOPO, FIM_CORPO = 420, 1560     # em 1560 a cor do assunto já cobre tudo
 TENTATIVAS = 3                  # imagens pagas por capa, no máximo
@@ -43,22 +43,22 @@ CREDITO_IA = "Fundo: imagem de IA"
 # o meio dela no lado livre, da faixa até onde a cor já cobre tudo
 FOTO_L, FOTO_A = 1600, 1400
 RECENTES = 9                    # capas anteriores que a nova não deve repetir
-# assuntos e cores do canal principal (lista do Ricardo, 26/12/2026):
+# assuntos e cores exatas do canal principal (lista do Ricardo, 26/12/2026):
 # (cor da faixa e do rodapé, o que entra)
 ASSUNTOS = {
-    "Libertarianismo": ("F5C400", "bitcoin, criptomoedas, teoria das "
+    "Libertarianismo": ("D8D763", "bitcoin, criptomoedas, teoria das "
                         "bandeiras e como fugir do governo"),
-    "Cultura": ("A678D0", "educação, esporte, jogos, comportamento"),
-    "Direito": ("5B2A86", "STF, julgamentos, discussões jurídicas"),
-    "Economia": ("DB6200", "trabalhismo, planos econômicos, mercado"),
-    "Geopolítica": ("0097AC", "qualquer tema político do exterior, mesmo "
+    "Cultura": ("D463D8", "educação, esporte, jogos, comportamento"),
+    "Direito": ("976FC0", "STF, julgamentos, discussões jurídicas"),
+    "Economia": ("D89763", "trabalhismo, planos econômicos, mercado"),
+    "Geopolítica": ("63ABD8", "qualquer tema político do exterior, mesmo "
                     "econômico, como o governo Milei"),
-    "Política": ("2E7D32", "política brasileira em geral"),
-    "Socialismo": ("B71C1C", "críticas a Lula, a impostos e à esquerda "
+    "Política": ("63D8B6", "política brasileira em geral"),
+    "Socialismo": ("E47474", "críticas a Lula, a impostos e à esquerda "
                    "brasileira"),
-    "Tecnologia": ("4F6B87", "bugs, normas técnicas, inteligência "
+    "Tecnologia": ("7980E1", "bugs, normas técnicas, inteligência "
                    "artificial"),
-    "Outros": ("666666", "o que não couber nos demais: tragédia, ação "
+    "Outros": ("AFAFAF", "o que não couber nos demais: tragédia, ação "
                "policial, pandemia"),
 }
 MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
@@ -440,23 +440,21 @@ def quebrar(frase: str, largura: int = 940, altura: int = 470) -> tuple:
     return corpo, linhas
 
 
+# "YCbCr Matrix: None": sem isso o FFmpeg novo, o do servidor, desbota as cores
 def texto_ass(frase: str, assunto: str, data: str, fonte: str,
               credito: str) -> str:
     corpo, linhas = quebrar(frase)
     linhas[-1] = r"{\c&H00D7FF&}" + linhas[-1]
     c = cor_de(assunto)
-    # letra escura na faixa clara; e menor, se o nome for comprido
-    clara = sum(int(c[i:i + 2], 16) * p for i, p in
-                ((0, .3), (2, .59), (4, .11))) > 170
-    topo = r"\c&H1F1510&" if clara else ""
+    # menor, se o nome for comprido
     letra = min(84, int(650 / (0.70 * len(assunto))))
     cor = f"&H{c[4:6]}{c[2:4]}{c[0:2]}&"
     ev = "Dialogue: {},0:00:00.00,9:00:00.00,{},,0,0,0,,{}\n"
     texto = (ev.format(0, "Forma", rf"{{\pos(0,0)\c{cor}\p1}}m 0 0 l {L} 0 "
                        rf"{L} 170 0 170{{\p0}}")
-             + ev.format(1, "Topo", rf"{{\an4\pos(60,88)\fs{letra}{topo}}}"
+             + ev.format(1, "Topo", rf"{{\an4\pos(60,88)\fs{letra}}}"
                          + assunto.upper())
-             + ev.format(1, "Topo", rf"{{\an6\pos({L - 60},88){topo}}}"
+             + ev.format(1, "Topo", rf"{{\an6\pos({L - 60},88)}}"
                          + data.upper())
              + ev.format(1, "Frase", r"\N".join(linhas)))
     if credito:
@@ -464,6 +462,7 @@ def texto_ass(frase: str, assunto: str, data: str, fonte: str,
                            + video.limpo(credito))
     return f"""[Script Info]
 ScriptType: v4.00+
+YCbCr Matrix: None
 PlayResX: {L}
 PlayResY: {A}
 WrapStyle: 2
@@ -475,7 +474,7 @@ ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, \
 MarginR, MarginV, Encoding
 Style: Frase,{fonte},{corpo},&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,\
 100,0,0,1,7,3,2,60,60,240,1
-Style: Topo,{fonte},84,&H00FFFFFF,0,&H00000000,&H80000000,-1,0,0,0,100,100,0,\
+Style: Topo,{fonte},84,&H001F1510,0,&H00000000,&H80000000,-1,0,0,0,100,100,0,\
 0,1,0,0,4,0,0,0,1
 Style: Aviso,{fonte},30,&H00FFFFFF,0,&H00000000,&H80000000,0,0,0,0,100,100,0,\
 0,1,2,0,7,0,0,0,1
