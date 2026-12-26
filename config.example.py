@@ -299,6 +299,8 @@ IMAGENS = {
     "pexels_key": "",           # só para quem já tem; não dão chaves novas
     "gemini_key": "",           # ilustrações, paga: aistudio.google.com/apikey
     "max_ia": 4,                # ilustrações por vídeo, US$ 0,034 cada
+    # fundo realista da thumbnail, US$ 0,067 cada (usa a gemini_key)
+    "modelo_capa": "gemini-3.1-flash-image",
     "segundos": 7,              # duração média de cada imagem
     "navegador": "",            # vazio = Brave, se instalado; senão Edge ou Chrome
     "contato": "",              # opcional: site ou e-mail enviado ao Wikimedia

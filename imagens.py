@@ -58,6 +58,7 @@ PADROES = {
     "pexels_key": "",           # o Pexels parou de dar chaves em dez/2026
     "gemini_key": "",           # paga: aistudio.google.com/apikey
     "modelo_ia": "gemini-3.1-flash-lite-image",
+    "modelo_capa": "gemini-3.1-flash-image",    # fundo da thumbnail (capas.py)
     "max_ia": 4,                # ilustrações por vídeo; 0 = nenhuma
     "segundos": 7,              # duração média de cada imagem
     "navegador": "",            # vazio = Brave, se houver; senão Edge ou Chrome
@@ -801,15 +802,16 @@ class Buscador:
                 cenas[n].update(tipo="ilustração", fonte="",
                                 credito="Ilustração gerada por IA")
 
-    def _gemini(self, pedido: str) -> bytes:
-        modelo = self.cfg["modelo_ia"]
+    def _gemini(self, pedido: str, modelo: str = "",
+                formato: str = "4:3") -> bytes:
+        modelo = modelo or self.cfg["modelo_ia"]
         r = self._json("POST", f"{GEMINI}{modelo}:generateContent",
                        headers={"x-goog-api-key": self.cfg["gemini_key"]},
                        json={"contents": [{"parts": [{"text": pedido}]}],
                              "generationConfig": {
                                  "responseModalities": ["TEXT", "IMAGE"],
                                  "imageConfig": {
-                                     "aspectRatio": "4:3"}}})
+                                     "aspectRatio": formato}}})
         for cand in r.get("candidates") or []:
             for parte in (cand.get("content") or {}).get("parts") or []:
                 if parte.get("inlineData"):
