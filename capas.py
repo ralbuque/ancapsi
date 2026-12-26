@@ -32,12 +32,14 @@ import video
 
 FOTOS = roteiros.BASE_DIR / "fotos"
 L, A = 1080, 1920
-CABECA = 640                    # largura da cabeça dela, com o cabelo
-TOPO, FIM_CORPO = 250, 1600     # em 1600 a cor do assunto já cobre tudo
+CABECA = 530                    # largura da cabeça dela, com o cabelo
+TOPO, FIM_CORPO = 330, 1600     # em 1600 a cor do assunto já cobre tudo
 TENTATIVAS = 3                  # imagens pagas por capa, no máximo
 DO_VIDEO = 6                    # imagens do vídeo comparadas, se faltar a paga
 CREDITO_IA = "Fundo: imagem de IA"
-ALTURA_FOTO = 1000              # da imagem deitada, abaixo da faixa
+# imagem do vídeo, que é deitada: tamanho mínimo para cobrir a largura toda com
+# o meio dela no lado livre, da faixa até onde a cor já cobre tudo
+FOTO_L, FOTO_A = 1600, 1400
 RECENTES = 9                    # capas anteriores que a nova não deve repetir
 # assunto: cor da faixa e do rodapé
 ASSUNTOS = {
@@ -49,14 +51,17 @@ ASSUNTOS = {
 }
 MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
 
+# não falar em "quarto" ou "metade vazia": em 26/12/2026 o Gemini entendeu ao pé
+# da letra e desenhou uma foto pequena num canto, sobre um fundo liso
 ESTILO_FUNDO = (
-    "Realistic editorial photograph, vertical 9:16, dramatic natural light, "
-    "rich colors, sharp focus, one large main subject. The whole subject must "
-    "fit inside the upper {lado} quarter of the frame; everything else is a "
-    "simple empty background, because a person will cover the other side and "
-    "text will cover the lower half. Absolutely no people, "
-    "faces, hands, text, letters, numbers, logos, brands or flags with "
-    "writing. Subject: ")
+    "One single continuous photograph that fills the entire vertical 9:16 "
+    "frame, edge to edge. Not a collage, no inset picture, no picture inside "
+    "a picture, no borders, panels or blurred filler. Realistic editorial "
+    "photography, dramatic natural light, rich colors, sharp focus. The scene "
+    "itself extends naturally across the whole frame. Its main subject is "
+    "very large and close, at eye level, off-center to the {lado}. Absolutely "
+    "no people, faces, hands, text, letters, numbers, logos, brands or flags "
+    "with writing. Subject: ")
 
 REGRAS_FUNDO = """Você confere a thumbnail pronta de um vídeo de notícias. A \
 apresentadora, a faixa com assunto e data e a frase são do canal: não as \
@@ -64,6 +69,8 @@ avalie. Avalie só a imagem do fundo, feita por IA. Aprove se:
 - o tema aparece e dá para reconhecer em tamanho pequeno, sem ficar \
 escondido atrás da apresentadora ou da frase. Céu, parede ou borrão não \
 contam como imagem;
+- ela ocupa todo o fundo, de borda a borda, como uma foto só. Recuse foto \
+menor dentro da capa, moldura, emenda reta, colagem ou preenchimento borrado;
 - combina com a notícia;
 - não tem pessoa ou rosto, letras ou números legíveis, logotipo ou marca, \
 defeito evidente de desenho, nem aparência de registro do fato noticiado \
@@ -355,19 +362,17 @@ def _compor(plano: dict, visual: dict, saida: Path, fonte: str, foto: Path,
         entradas += ["-i", str(foto)]
         fc = f"[0:v]{cheia},trim=end_frame=1,format=gbrp[b];"
         if fundo and not inteira:
-            # imagem deitada: o meio dela vai para o lado livre, e uma cópia
-            # borrada preenche o resto
-            fc = (f"[0:v]trim=end_frame=1,format=gbrp,split[b1][b2];"
-                  f"[b1]{cheia},gblur=sigma=40[b3];"
-                  f"[b2]scale=-2:{ALTURA_FOTO},setsar=1[b4];"
-                  f"[b3][b4]overlay={round(L * (0.74 if esquerda else 0.26))}"
-                  "-w/2:170:format=gbrp[b];")
+            # imagem deitada: enche o fundo, com o meio dela no lado livre
+            fc = (f"[0:v]trim=end_frame=1,format=gbrp,scale={FOTO_L}:{FOTO_A}:"
+                  "force_original_aspect_ratio=increase,setsar=1,"
+                  f"crop={L}:{FOTO_A}:iw/2-{round(L * (0.74 if esquerda else 0.26))}"
+                  f":(ih-{FOTO_A})/3,pad={L}:{A}:0:170,format=gbrp[b];")
         (x, y, larg, alt), (centro, cabeca) = caixa
         # o tamanho vem da cabeça, para o rosto ter destaque em qualquer
         # enquadramento; o corpo sai da tela ou some atrás da frase
         escala = max(CABECA / cabeca, (FIM_CORPO - TOPO) / alt)
         w, h = round(larg * escala), round(alt * escala)
-        lado = round(L * (0.31 if esquerda else 0.69)
+        lado = round(L * (0.29 if esquerda else 0.71)
                      - centro * escala)
         margem = 30             # espaço do contorno
         fc += (f"[1:v]format=rgba,crop={larg}:{alt}:{x}:{y},scale={w}:{h},"
