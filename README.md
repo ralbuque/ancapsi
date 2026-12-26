@@ -128,7 +128,7 @@ O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do 
 
 ## Vídeos da Sibila no Instagram, TikTok e X
 
-O `redes.py` publica no Instagram e no TikTok pela Ayrshare, em um perfil só do ANCAPSI, e no X direto. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
+O `redes.py` publica no Instagram e no TikTok pela Ayrshare, em um perfil só do ANCAPSI, e no X direto. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa (menos no X) e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
 
 1. O Instagram precisa ser conta profissional (Criador ou Empresa).
 2. Na Ayrshare, crie o perfil em **User Profiles**, troque para ele e conecte as contas do ANCAPSI em **Social Accounts**.
