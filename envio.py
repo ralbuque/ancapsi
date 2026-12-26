@@ -19,6 +19,7 @@ Comandos (sem número, valem para todos os roteiros do último dia):
   python envio.py autorizar     uma vez só: liga o programa ao canal
   python envio.py conferir      mostra o canal autorizado; não envia nada
   python envio.py preparar 1    thumbnail, título e descrição, sem enviar
+  python envio.py preparar 1 --nova-capa   escolhe outra frase e outro visual
   python envio.py enviar 1      envia; o que já foi enviado não repete
 """
 import argparse
@@ -36,6 +37,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import apresentadoras
+import capas
 import roteiros
 import video
 
@@ -290,19 +292,27 @@ class Enviador:
             plano["est"] = {}
         return plano
 
-    def textos(self, plano: dict) -> None:
-        """Título e frase da capa. Ficam no --youtube.json, onde o Ricardo
-        pode mudar antes de enviar."""
+    def textos(self, plano: dict, nova_capa: bool = False) -> None:
+        """Título, frase e visual da capa. Ficam no --youtube.json, onde o
+        Ricardo pode mudar antes de enviar."""
         est, rot = plano["est"], plano["rot"]
+        antigo = est.get("titulo")
+        if nova_capa:
+            est.pop("capa", None)
         if not (est.get("titulo") and est.get("capa")):
             titulo, r = sem_sinais(rot["titulo"]), {}
             try:
                 r = self.g.chamar_json(
-                    "título e frase da thumbnail", REGRAS_CAPA
+                    "título, frase e visual da thumbnail",
+                    REGRAS_CAPA + capas.regras(rot)
                     + (CAPA_FRIDA if apresentadoras.da_frida(rot) else ""),
                     json.dumps({"titulo": titulo,
-                                "roteiro": self.falado(plano)},
-                               ensure_ascii=False), SCHEMA_CAPA)
+                                "roteiro": self.falado(plano),
+                                "ultimas_thumbnails":
+                                    capas.anteriores(plano["arq"])},
+                               ensure_ascii=False),
+                    roteiros._objeto(**CAMPOS_CAPA, **capas.campos(rot)))
+                est["visual"] = capas.escolher(r, rot, plano["arq"])
             except Exception as e:      # noqa: BLE001 — há plano B
                 self.p(f"  AVISO: sem ajuda da IA ({type(e).__name__}); "
                        "uso o título do roteiro na capa")
@@ -316,7 +326,8 @@ class Enviador:
             capa = sem_sinais(r.get("capa", ""))
             if not 0 < len(capa) <= 45:
                 capa = encurtar(titulo.split(":")[-1].strip() or titulo, 45)
-            est.update(titulo=titulo, capa=capa)
+            # vídeo já no canal: o título de lá não muda, o daqui também não
+            est.update(titulo=antigo or titulo, capa=capa)
             gravar(plano)
         self.p(f"  título: {est['titulo']}")
         self.p(f"  frase da capa: {est['capa']}")
@@ -375,10 +386,15 @@ class Enviador:
     # ------------------------------- CAPA ------------------------------
 
     def desenhar_capa(self, plano: dict) -> None:
-        """Thumbnail 1080x1920: a Sibila na tela toda, a frase embaixo."""
+        """Thumbnail 1080x1920 (capas.py). Sem o visual escolhido, ou se ele
+        falhar, a simples: a Sibila na tela toda, a frase embaixo."""
         capa, est = plano["capa"], plano["est"]
         fonte = plano["avatar"] if plano["avatar"].exists() else plano["mp4"]
-        chave = video.sha(est["capa"], fonte.stat().st_size, "9:16")
+        visual = est.get("visual")
+        chave = video.sha(est["capa"], fonte.stat().st_size, "9:16",
+                          *([[visual.get(k) for k in ("assunto", "fundo",
+                                                     "foto")]]
+                            if visual else []))
         if capa.exists():
             feita = est.get("capa_feita") or {}
             if feita.get("tamanho") != capa.stat().st_size:
@@ -387,11 +403,20 @@ class Enviador:
             if feita.get("chave") == chave:
                 self.p(f"  thumbnail já pronta: {capa.name}")
                 return
+        parte = plano["pasta"] / "capa-nova.jpg"
+        if visual:
+            try:
+                capas.desenhar(plano, visual, parte,
+                               video.configuracao()["fonte"], self.g, self.p)
+                self._guardar_capa(plano, parte, chave)
+                return
+            except Exception as e:      # noqa: BLE001 — a simples serve
+                self.g._log(f"ERRO na capa nova, uso a simples: "
+                            f"{type(e).__name__}: {e}")
         ass = plano["pasta"] / f"{plano['base']}--capa.ass"
         ass.write_text(capa_ass(est["capa"], video.configuracao()["fonte"]),
                        encoding="utf-8")
         # enche a tela, com o avatar deitado ou em pé
-        parte = plano["pasta"] / "capa-nova.jpg"
         video.ffmpeg(
             ["-ss", "1.5", "-i", fonte.name, "-filter_complex",
              "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
@@ -402,6 +427,10 @@ class Enviador:
              f"ass={ass.name}[v]",
              "-map", "[v]", "-frames:v", "1", "-q:v", "2", "-update", "1",
              parte.name], plano["pasta"])
+        self._guardar_capa(plano, parte, chave)
+
+    def _guardar_capa(self, plano: dict, parte: Path, chave: str) -> None:
+        capa, est = plano["capa"], plano["est"]
         parte.replace(capa)
         est["capa_feita"] = {"chave": chave, "tamanho": capa.stat().st_size}
         gravar(plano)
@@ -612,7 +641,7 @@ class Enviador:
     # ----------------------------- EXECUÇÃO ----------------------------
 
     def produzir(self, arq: Path, acao: str = "enviar",
-                 de_novo: bool = False) -> bool:
+                 de_novo: bool = False, nova_capa: bool = False) -> bool:
         """acao: preparar ou enviar. Nunca levanta exceção."""
         try:
             self.p("-" * 60)
@@ -643,7 +672,7 @@ class Enviador:
                     est.pop(k, None)
                 gravar(plano)
             enviado = est.get("video_id")
-            self.textos(plano)
+            self.textos(plano, nova_capa)
             if not enviado or mudou:
                 est["descricao"] = self.descricao(plano)
                 gravar(plano)
@@ -816,8 +845,7 @@ Este vídeo é uma sátira: a apresentadora é uma personagem que elogia o gover
 com exagero para criticá-lo. A "capa" sai na voz dela, irônica, sem afirmar um \
 fato que o roteiro não traz."""
 
-SCHEMA_CAPA = roteiros._objeto(capa={"type": "string"},
-                               titulo_curto={"type": "string"})
+CAMPOS_CAPA = {"capa": {"type": "string"}, "titulo_curto": {"type": "string"}}
 
 
 def main() -> int:
@@ -835,6 +863,9 @@ def main() -> int:
         if nome == "enviar":
             s.add_argument("--de-novo", action="store_true",
                            help="envia outra vez um vídeo já enviado")
+        else:
+            s.add_argument("--nova-capa", action="store_true",
+                           help="escolhe outra frase e outro visual")
     args = ap.parse_args()
 
     import ancapsi              # log, avisos e chaves do programa principal
@@ -858,7 +889,8 @@ def main() -> int:
                 e.p("O programa está gerando roteiros agora; tente depois.")
                 return 1
             feitos = sum(e.produzir(x, args.acao,
-                                    getattr(args, "de_novo", False))
+                                    getattr(args, "de_novo", False),
+                                    getattr(args, "nova_capa", False))
                          for x in arqs)
         e.p(f"FIM | {feitos} de {len(arqs)} | Claude ~US$ {g.custo:.2f}")
         return 0 if feitos == len(arqs) else 1

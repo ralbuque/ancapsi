@@ -169,8 +169,8 @@ Chamado por `Produtor.montar()`: divide os trechos sem a Sibila em cenas de ~7 s
 OLHA as miniaturas e escolhe ou recusa. Fontes: página da notícia fotografada
 pelo Edge/Chrome do servidor em modo headless, Wikimedia Commons, Openverse e
 ilustração do Gemini. Regras que não devem afrouxar: do Commons só PD/CC0/CC BY
-(BY-SA pode obrigar o vídeo a ter a mesma licença); IA só faz desenho, com
-rótulo na tela, e `nome_proprio()` recusa pedido que cite alguém, porque pessoa
+(BY-SA pode obrigar o vídeo a ter a mesma licença); IA só faz desenho (a exceção é o
+fundo da capa, ver Capa), com rótulo na tela, e `nome_proprio()` recusa pedido que cite alguém, porque pessoa
 real em cena inventada não cabe em canal de notícias; foto de pessoa é
 conferida pela legenda, não pelo rosto. Cena sem imagem fica com a manchete, e
 montagem que falhar com as imagens é refeita sem elas. O `--imagens.json` tem
@@ -228,6 +228,25 @@ projeto não verificado não trava mais o vídeo como privado; 100 envios/dia;
 autorização de projeto "External" em teste vence em 7 dias. Token em
 `youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
 ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
+
+## Capa (`capas.py`)
+
+Desde 26/12/2026, a pedido do Ricardo: um espectador reclamou que os vídeos tinham
+todos a mesma cara, e o YouTube não mostra quais Shorts já foram vistos. A capa
+tem fundo realista do tema (Gemini, `IMAGENS["modelo_capa"]`, US$ 0,067 cada, até 2
+tentativas), a apresentadora recortada e grande de um lado (o fundo pede o tema do
+outro), faixa com assunto e data, e a frase. A cor vem do assunto (`ASSUNTOS`). O
+Claude escolhe assunto, fundo e expressão vendo as 9 capas anteriores, para não
+repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
+`fotos/frida/`, só no servidor: PNG transparente, nome = expressão
+(`indignada-2.png` é outra da mesma). Sem foto, ou com fundo opaco: quadro do vídeo,
+e o Gemini não é chamado. Sem fundo aprovado: a cor do assunto. Falha total: a capa
+antiga (`capa_ass`). Esta é a única imagem realista de IA permitida, e sem afrouxar:
+nada de pessoas, marcas, texto ou encenação do fato; o Claude confere, e o rótulo
+"Fundo: imagem de IA" fica na capa. Vídeos sem `visual` guardam a capa antiga;
+`envio.py preparar N --nova-capa` refaz frase e visual sem mudar o título, e o
+próximo `enviar` a coloca no vídeo. A capa não aparece no feed de Shorts, só na
+página do canal, na busca e em listas: a abertura do vídeo continua igual.
 
 ## Frida Luxemburgo (`apresentadoras.py`, bloco `FRIDA`)
 
