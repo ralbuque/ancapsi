@@ -26,6 +26,10 @@ projeto nasceu como "TV ANCAPSU", live 24/7, e virou o hub de distribuição) ro
    web-only no principal, COM e-mail nos convidados) + "Resumo do dia" às
    22h com e-mail, links inline para os artigos e arte com data carimbada.
 
+**O foco é o YouTube** (Ricardo, 26/12/2026). Instagram, TikTok e X entram como
+reforço da identidade digital: quando houver conflito entre as redes, vale o que
+for melhor para o YouTube.
+
 ## Arquitetura (threads no ancapsi.py)
 
 - **streamer** (thread principal): FFmpeg lê `playlist.txt` (concat, SEM
