@@ -295,7 +295,7 @@ FRIDA = {
 # Fazer um vídeo dele agora:  python ancapsi.py roteiros peter
 PETER = {
     "enabled": True,            # False: os horários voltam para a Sibila
-    "horarios": ["12:00", "19:00"],
+    "horarios": ["15:00", "19:00"],
     "voice_id": "",             # clone da sua voz no ElevenLabs
     "avatar_id": "",            # visual no HeyGen
     # "ajustes": {"stability": 0.5, "similarity_boost": 0.75},

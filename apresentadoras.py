@@ -40,7 +40,7 @@ PADROES = {
     PETER: {
         **COMUM,
         "enabled": True,    # só entra no ar com voice_id e avatar_id
-        "horarios": ["12:00", "19:00"],
+        "horarios": ["15:00", "19:00"],
         "genero": "m",
         "nome": "Peter Turguniev",
         "apresentacao": "Eu sou o Peter Turguniev, esse é o canal ANCAPSI",

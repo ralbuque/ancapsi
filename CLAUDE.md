@@ -289,8 +289,8 @@ só os créditos têm versão curta. No X vai só o título, como nos da Sibila.
 ## Peter Turguniev (`apresentadoras.py`, bloco `PETER`)
 
 Terceiro apresentador, pedido em 26/12/2026: o avatar do próprio Ricardo, para
-ver a reação do público. Assume 12:00 e 19:00 (escolha do Claude, a mudar se ele
-quiser), dentro dos 10 vídeos por dia. Vem LIGADO, mas só entra no ar com
+ver a reação do público. Assume 15:00 e 19:00 (escolha
+dele), dentro dos 10 vídeos por dia. Vem LIGADO, mas só entra no ar com
 `voice_id` e `avatar_id`; até lá a Sibila faz os dois. Horário pedido também pela
 Frida fica com ela, com aviso no log. O texto usa as regras da Sibila
 (`REGRAS_ESCRITA` já é a voz do Peter) e não passa por `adaptar()`; a revisão
