@@ -349,7 +349,8 @@ class Enviador:
                       "")
         autor = (rot["pauta"].get("autor") or "").strip()
         fim = ["Notícia sugerida" + (f" por {autor}" if autor else "")
-               + " em https://ancap.si", self.cfg["aviso_ia"]]
+               + " em https://ancap.si", apresentadoras.aviso_ia(
+                   rot, self.cfg["aviso_ia"])]
         creditos = self.creditos(plano)
         if creditos:
             fim.insert(0, "Imagens:\n" + "\n".join(creditos))
@@ -396,7 +397,9 @@ class Enviador:
         chave = video.sha(est["capa"], fonte.stat().st_size, "9:16",
                           *([capas.DESENHO, [visual.get(k) for k in
                                              ("assunto", "fundos", "foto")]]
-                            if visual else []))
+                            if visual else []),
+                          *([apresentadoras.largura_cabeca(plano["rot"], 0)]
+                            if apresentadoras.de_quem(plano["rot"]) else []))
         if capa.exists():
             feita = est.get("capa_feita") or {}
             if feita.get("tamanho") != capa.stat().st_size:

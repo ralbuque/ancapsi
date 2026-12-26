@@ -247,7 +247,8 @@ class Publicador:
         limite = LETRAS[rede]
         if rede == "x":         # sem link: post com link custa bem mais
             return envio.encurtar(titulo, limite)
-        aviso = envio.configuracao()["aviso_ia"]
+        aviso = apresentadoras.aviso_ia(plano["rot"],
+                                        envio.configuracao()["aviso_ia"])
         # logo abaixo do título: o texto nunca é cortado, só os créditos têm
         # versão curta
         satira = apresentadoras.aviso_satira(plano["rot"])

@@ -21,6 +21,7 @@ resultado com o nome do --avatar.mp4 e rode "montar".
 
 Comandos (sem número, valem para todos os roteiros do último dia):
   python video.py conferir       chave, saldo e avatar; não gasta nada
+  python video.py avatares       nome e ID de cada avatar da sua conta
   python video.py visuais        outros visuais dela (roupa, cenário) e os IDs
   python video.py teste          10 s em cada modelo, para comparar
   python video.py preparar 1     só o áudio para o HeyGen (roteiro 1)
@@ -604,6 +605,19 @@ class Produtor:
             self.p(f"  cobrança da conta: {conta.get('billing_type')}; a API "
                    "usa saldo próprio, separado do plano do site")
 
+    def avatares(self) -> bool:
+        """Nome e ID dos avatares da conta. O ID é o do visual ("look"), que é
+        o que vai no config.py."""
+        lista = self.api("GET", "/v3/avatars/looks",
+                         params={"ownership": "private", "limit": 50})
+        for v in lista:
+            self.p(f"{v['id']}  {v.get('name')} | {v.get('avatar_type')} | "
+                   f"{v.get('status') or 'pronto'} | "
+                   f"{v.get('image_width')}x{v.get('image_height')} | modelos: "
+                   f"{', '.join(v.get('supported_api_engines') or [])}")
+        self.p(f"{len(lista)} avatares na conta")
+        return bool(lista)
+
     def visuais(self) -> bool:
         """Lista os visuais ("looks") do avatar e salva a foto de cada um. O
         cenário faz parte do visual: trocar o fundo é trocar o avatar_id."""
@@ -944,8 +958,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
 REGRAS_TRECHOS = """Você edita vídeos de notícias comentadas, em português do \
-Brasil. Em parte do vídeo a apresentadora aparece falando; no resto, a tela \
-mostra a notícia. Ela deve aparecer nas opiniões: conclusão, ironia, \
+Brasil. Em parte do vídeo quem apresenta aparece falando; no resto, a tela \
+mostra a notícia. Essa pessoa deve aparecer nas opiniões: conclusão, ironia, \
 previsão, conversa direta com quem assiste. Fatos, números, datas e \
 explicação ficam com a notícia na tela.
 
@@ -984,6 +998,8 @@ def main() -> int:
         epilog="Sem número, vale para todos os roteiros do último dia.")
     sub = ap.add_subparsers(dest="acao", required=True)
     sub.add_parser("conferir", help="chave, saldo e avatar; não gasta nada")
+    sub.add_parser("avatares", help="nome e ID de cada avatar da conta; não "
+                                    "gasta nada")
     sub.add_parser("visuais", help="outros visuais dela e os IDs; não gasta "
                                    "nada")
     t = sub.add_parser("teste", help="10 s em cada modelo, para comparar")
@@ -1013,6 +1029,8 @@ def main() -> int:
         if args.acao == "conferir":
             v.conferir()
             return 0
+        if args.acao == "avatares":
+            return 0 if v.avatares() else 1
         if args.acao == "visuais":
             return 0 if v.visuais() else 1
         arqs = achar_roteiros(getattr(args, "roteiros", []))

@@ -3534,10 +3534,8 @@ def main() -> None:
             f"{', '.join(g.horarios)} (agora são {g.agora():%H:%M}), "
             f"até {g.cfg['max_palavras']} palavras"
             if g else "desligado"))
-        if g and (g.horarios_frida or g.falta_frida):
-            log("[roteiros] Frida: " + (
-                f"NÃO entra no ar, {g.falta_frida}" if g.falta_frida
-                else f"às {', '.join(g.horarios_frida)}"))
+        for aviso in g.avisos if g else []:
+            log(f"[roteiros] {aviso}")
     except Exception as e:      # noqa: BLE001 — não impede a distribuição
         log(f"ERRO nos roteiros: {e}")
     log(f"Canal: {CHANNEL_URL}")
@@ -3593,13 +3591,13 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     if len(sys.argv) >= 2 and sys.argv[1] == "roteiros":
-        # gera agora, sem esperar a hora: python ancapsi.py roteiros [frida]
-        if sys.argv[2:] not in ([], ["frida"]):
-            sys.exit("Uso: python ancapsi.py roteiros [frida]")
+        # gera agora, sem esperar a hora: python ancapsi.py roteiros [frida|peter]
+        if sys.argv[2:] not in ([], ["frida"], ["peter"]):
+            sys.exit("Uso: python ancapsi.py roteiros [frida|peter]")
         g = _gerador_roteiros()
         if not g:
             sys.exit("Roteiros desligados ou sem requisito (veja acima).")
-        sys.exit(0 if g.executar(manual=True, frida=bool(sys.argv[2:]))
+        sys.exit(0 if g.executar(manual=True, quem="".join(sys.argv[2:]))
                  else 1)
     if len(sys.argv) >= 2 and sys.argv[1] == "alerta":
         # teste: python ancapsi.py alerta  → manda um aviso de teste

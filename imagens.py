@@ -972,8 +972,8 @@ h1{{font-size:{corpo}px;line-height:1.15;margin:18px 0 0;color:#111}}
 </style><div><i>{data}</i><b>{jornal}</b><h1>{titulo}</h1></div>"""
 
 REGRAS_PLANO = """Você é o editor de imagens de um canal brasileiro de \
-notícias comentadas. Em parte do vídeo a apresentadora aparece; nas cenas \
-numeradas, a tela mostra uma imagem enquanto ela fala. Para cada cena, diga o \
+notícias comentadas. Em parte do vídeo quem apresenta aparece; nas cenas \
+numeradas, a tela mostra uma imagem durante a fala. Para cada cena, diga o \
 que procurar. A imagem deve mostrar aquilo de que a frase trata, sem afirmar \
 nada que o texto não diga.
 

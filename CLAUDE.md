@@ -247,8 +247,8 @@ TikTok são outro arquivo, `--capa-redes.jpg`, com a frase mais alta (`PE_REDES`
 Capa trocada à mão vale para todos. `YCbCr Matrix: None` no .ass é
 obrigatório: sem ele o FFmpeg do servidor desbota as cores. O
 Claude escolhe assunto, fundo e expressão vendo as 9 capas anteriores, para não
-repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
-`fotos/frida/`, só no servidor: PNG transparente, nome = expressão
+repetir; fica em `visual`, no `--youtube.json`. Fotos em `fotos/sibila/`,
+`fotos/frida/` e `fotos/peter/`, só no servidor: PNG transparente, nome = expressão
 (`indignada-2.png` é outra da mesma). O tamanho dela na capa
 vem da largura da cabeça (`CABECA`), para o rosto ter destaque em qualquer foto;
 ao mudar o desenho, somar 1 em `DESENHO`, e `preparar N` refaz a capa com o mesmo
@@ -285,6 +285,22 @@ fica só na opinião dela; nada de tragédia. SEM selo de sátira na tela, decis
 dele (a piada perde a graça); o aviso (`aviso_satira`) vai logo no começo da
 descrição do YouTube e da legenda do Instagram e do TikTok, e nunca é cortado:
 só os créditos têm versão curta. No X vai só o título, como nos da Sibila.
+
+## Peter Turguniev (`apresentadoras.py`, bloco `PETER`)
+
+Terceiro apresentador, pedido em 26/12/2026: o avatar do próprio Ricardo, para
+ver a reação do público. Assume 12:00 e 19:00 (escolha do Claude, a mudar se ele
+quiser), dentro dos 10 vídeos por dia. Vem LIGADO, mas só entra no ar com
+`voice_id` e `avatar_id`; até lá a Sibila faz os dois. Horário pedido também pela
+Frida fica com ela, com aviso no log. O texto usa as regras da Sibila
+(`REGRAS_ESCRITA` já é a voz do Peter) e não passa por `adaptar()`; a revisão
+contra repetição junta os roteiros dos dois. O aviso de IA é próprio (`aviso_ia`),
+porque o público conhece o Ricardo de verdade. A voz tem de ser do ElevenLabs: a
+do HeyGen não serve, porque o programa manda o áudio pronto. Na capa, `cabeca`
+(360) é menor que `CABECA`, que conta o cabelo solto da Sibila. Os pedidos ao
+Claude falam em "quem apresenta", para servir aos três. Novo apresentador = nova
+entrada em `apresentadoras.PADROES` + bloco no config.py com o mesmo nome em
+maiúsculas. `video.py avatares` lista os IDs da conta do HeyGen.
 
 ## Redes da Sibila (`redes.py`, bloco `REDES`)
 
