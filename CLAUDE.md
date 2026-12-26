@@ -236,7 +236,9 @@ todos a mesma cara, e o YouTube não mostra quais Shorts já foram vistos. A cap
 tem fundo realista do tema (Gemini, `IMAGENS["modelo_capa"]`, US$ 0,067 cada, até 3
 tentativas, cada uma com outra cena), a apresentadora recortada e grande de um lado (o fundo pede o tema do
 outro), faixa com assunto e data, e a frase. A cor vem do assunto: `ASSUNTOS` tem
-as 9 categorias e cores do canal principal (lista do Ricardo). O
+as 9 categorias e cores do canal principal, com os códigos exatos do Ricardo. Letra
+escura na faixa, porque os tons são claros. `YCbCr Matrix: None` no .ass é
+obrigatório: sem ele o FFmpeg do servidor desbota as cores. O
 Claude escolhe assunto, fundo e expressão vendo as 9 capas anteriores, para não
 repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
 `fotos/frida/`, só no servidor: PNG transparente, nome = expressão
