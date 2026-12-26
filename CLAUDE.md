@@ -233,15 +233,20 @@ ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
 
 Desde 26/12/2026, a pedido do Ricardo: um espectador reclamou que os vídeos tinham
 todos a mesma cara, e o YouTube não mostra quais Shorts já foram vistos. A capa
-tem fundo realista do tema (Gemini, `IMAGENS["modelo_capa"]`, US$ 0,067 cada, até 2
-tentativas), a apresentadora recortada e grande de um lado (o fundo pede o tema do
+tem fundo realista do tema (Gemini, `IMAGENS["modelo_capa"]`, US$ 0,067 cada, até 3
+tentativas, cada uma com outra cena), a apresentadora recortada e grande de um lado (o fundo pede o tema do
 outro), faixa com assunto e data, e a frase. A cor vem do assunto (`ASSUNTOS`). O
 Claude escolhe assunto, fundo e expressão vendo as 9 capas anteriores, para não
 repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
 `fotos/frida/`, só no servidor: PNG transparente, nome = expressão
-(`indignada-2.png` é outra da mesma). Sem foto, ou com fundo opaco: quadro do vídeo,
-e o Gemini não é chamado. Sem fundo aprovado: a cor do assunto. Falha total: a capa
-antiga (`capa_ass`). Esta é a única imagem realista de IA permitida, e sem afrouxar:
+(`indignada-2.png` é outra da mesma). O tamanho dela na capa
+vem da largura da cabeça (`CABECA`), para o rosto ter destaque em qualquer foto. Sem foto, ou com fundo opaco: quadro do vídeo,
+e o Gemini não é chamado. **O tema tem de aparecer na capa pronta** (pedido do
+Ricardo): o Claude confere a capa montada, não o fundo solto, porque o objeto pode
+ficar atrás dela. Se o Gemini falhar ou for recusado, o Claude escolhe entre as
+imagens que o vídeo já usa, com o crédito na capa. Só sem nenhuma delas fica a cor
+do assunto: sai ERRO, o aviso de aprovação diz, e a próxima rodada tenta de novo.
+Erro de programa: a capa antiga (`capa_ass`). Esta é a única imagem realista de IA permitida, e sem afrouxar:
 nada de pessoas, marcas, texto ou encenação do fato; o Claude confere, e o rótulo
 "Fundo: imagem de IA" fica na capa. Vídeos sem `visual` guardam a capa antiga;
 `envio.py preparar N --nova-capa` refaz frase e visual sem mudar o título, e o
