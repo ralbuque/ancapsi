@@ -241,7 +241,9 @@ Claude escolhe assunto, fundo e expressão vendo as 9 capas anteriores, para nã
 repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
 `fotos/frida/`, só no servidor: PNG transparente, nome = expressão
 (`indignada-2.png` é outra da mesma). O tamanho dela na capa
-vem da largura da cabeça (`CABECA`), para o rosto ter destaque em qualquer foto. Sem foto, ou com fundo opaco: quadro do vídeo,
+vem da largura da cabeça (`CABECA`), para o rosto ter destaque em qualquer foto;
+ao mudar o desenho, somar 1 em `DESENHO`, e `preparar N` refaz a capa com o mesmo
+fundo, sem pagar outro. Sem foto, ou com fundo opaco: quadro do vídeo,
 e o Gemini não é chamado. **O tema tem de aparecer na capa pronta** (pedido do
 Ricardo): o Claude confere a capa montada, não o fundo solto, porque o objeto pode
 ficar atrás dela. A imagem ocupa todo o fundo, sem moldura nem colagem (pedido

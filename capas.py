@@ -32,8 +32,10 @@ import video
 
 FOTOS = roteiros.BASE_DIR / "fotos"
 L, A = 1080, 1920
-CABECA = 530                    # largura da cabeça dela, com o cabelo
-TOPO, FIM_CORPO = 330, 1600     # em 1600 a cor do assunto já cobre tudo
+# muda quando o desenho muda: a capa é refeita com o mesmo fundo, sem pagar outro
+DESENHO = 2
+CABECA = 470                    # largura da cabeça dela, com o cabelo
+TOPO, FIM_CORPO = 420, 1560     # em 1560 a cor do assunto já cobre tudo
 TENTATIVAS = 3                  # imagens pagas por capa, no máximo
 DO_VIDEO = 6                    # imagens do vídeo comparadas, se faltar a paga
 CREDITO_IA = "Fundo: imagem de IA"

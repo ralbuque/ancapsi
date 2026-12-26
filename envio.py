@@ -392,8 +392,8 @@ class Enviador:
         fonte = plano["avatar"] if plano["avatar"].exists() else plano["mp4"]
         visual = est.get("visual")
         chave = video.sha(est["capa"], fonte.stat().st_size, "9:16",
-                          *([[visual.get(k) for k in ("assunto", "fundos",
-                                                     "foto")]]
+                          *([capas.DESENHO, [visual.get(k) for k in
+                                             ("assunto", "fundos", "foto")]]
                             if visual else []))
         if capa.exists():
             feita = est.get("capa_feita") or {}
