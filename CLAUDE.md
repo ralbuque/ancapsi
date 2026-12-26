@@ -237,7 +237,10 @@ tem fundo realista do tema (Gemini, `IMAGENS["modelo_capa"]`, US$ 0,067 cada, at
 tentativas, cada uma com outra cena), a apresentadora recortada e grande de um lado (o fundo pede o tema do
 outro), faixa com assunto e data, e a frase. A cor vem do assunto: `ASSUNTOS` tem
 as 9 categorias e cores do canal principal, com os códigos exatos do Ricardo. Letra
-escura na faixa, porque os tons são claros. `YCbCr Matrix: None` no .ass é
+escura na faixa, porque os tons são claros. A frase fica a `PE` pontos do pé da
+capa; o Instagram corta a capa em 3:4 na página do perfil, por isso a dele e a do
+TikTok são outro arquivo, `--capa-redes.jpg`, com a frase mais alta (`PE_REDES`).
+Capa trocada à mão vale para todos. `YCbCr Matrix: None` no .ass é
 obrigatório: sem ele o FFmpeg do servidor desbota as cores. O
 Claude escolhe assunto, fundo e expressão vendo as 9 capas anteriores, para não
 repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
