@@ -243,7 +243,9 @@ repetir; fica em `visual`, no `--youtube.json`. Fotos dela em `fotos/sibila/` e
 vem da largura da cabeça (`CABECA`), para o rosto ter destaque em qualquer foto. Sem foto, ou com fundo opaco: quadro do vídeo,
 e o Gemini não é chamado. **O tema tem de aparecer na capa pronta** (pedido do
 Ricardo): o Claude confere a capa montada, não o fundo solto, porque o objeto pode
-ficar atrás dela. Se o Gemini falhar ou for recusado, o Claude escolhe entre as
+ficar atrás dela. A imagem ocupa todo o fundo, sem moldura nem colagem (pedido
+dele): na 1ª capa real o Gemini desenhou uma foto pequena num canto, porque o
+pedido falava em "quarto" da tela. Se o Gemini falhar ou for recusado, o Claude escolhe entre as
 imagens que o vídeo já usa, com o crédito na capa. Só sem nenhuma delas fica a cor
 do assunto: sai ERRO, o aviso de aprovação diz, e a próxima rodada tenta de novo.
 Erro de programa: a capa antiga (`capa_ass`). Esta é a única imagem realista de IA permitida, e sem afrouxar:

@@ -838,7 +838,8 @@ REGRAS_CAPA = """Você faz títulos e thumbnails de um canal brasileiro de \
 notícias comentadas no YouTube. Recebe o título e o roteiro de um vídeo.
 
 - "capa": a frase escrita na thumbnail. De 2 a 5 palavras curtas, no máximo \
-35 letras, com o ponto mais forte do vídeo. Não repita o título e não prometa \
+35 letras, com o ponto mais forte do vídeo. Tem de ser entendida sozinha: nada \
+de "dele", "isso" ou "ela" sem dizer de quem ou do quê. Não repita o título e não prometa \
 o que o vídeo não diz. Não afirme crime ou culpa que o roteiro não dê como \
 provados.
 - "titulo_curto": o título dado, com no máximo 95 letras, mantendo o fato, o \
