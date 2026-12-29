@@ -31,7 +31,6 @@ button:focus-visible, textarea:focus-visible, a:focus-visible {
   outline:3px solid var(--marca); outline-offset:1px; }
 .sim { background:var(--sim); border-color:var(--sim); color:#fff; }
 .nao { color:var(--nao); }
-.certeza { background:var(--nao); border-color:var(--nao); color:#fff; }
 table { width:100%; border-collapse:collapse; background:var(--papel);
   border:1px solid var(--linha); }
 th { text-align:left; font-size:13px; color:var(--fraco); font-weight:600; }
@@ -190,8 +189,7 @@ function desenhar() {
       a.append(
         aprovar(i),
         el("button", { onclick: () => abrir(i) }, "Editar"),
-        confirmar("Reprovar", "nao", "Reprovar?",
-          () => decidir(i, "reprovar")));
+        reprovar(i));
     } else {
       a.append(el("span", { class: "fraco" }, ESTADO[i.situacao] || ""));
       if (i.url) a.append(link(i.url, "Ver no X"));
@@ -218,33 +216,26 @@ function link(url, texto) {
   return /^https:\/\//.test(url) ? el("a", { href: url, target: "_blank",
     rel: "noopener noreferrer" }, texto || url) : el("span", {}, url);
 }
-// um toque aprova e publica, sem pergunta (pedido do Ricardo)
+// um toque decide, sem pergunta (pedido do Ricardo); o reprovado dá para
+// recuperar em Descartados
 function aprovar(i) {
-  const b = el("button", { class: "sim" },
-    i.situacao === "erro" ? "Tentar de novo" : "Aprovar");
-  b.onclick = () => {
-    // a lista acabou de mudar de lugar: o toque era para outro item
-    if (performance.now() - desenhado < 400) return;
-    b.parentElement.replaceChildren(
-      el("span", { class: "fraco" }, ESTADO.aprovado));
-    decidir(i, "aprovar", i.texto, i.usar_imagem);
-  };
-  return b;
+  return botao(i.situacao === "erro" ? "Tentar de novo" : "Aprovar", "sim",
+    ESTADO.aprovado, () => decidir(i, "aprovar", i.texto, i.usar_imagem));
 }
-function confirmar(texto, classe, pergunta, fazer) {
-  let t;
+function reprovar(i) {
+  return botao("Reprovar", "nao", "Reprovando…", () => decidir(i, "reprovar"));
+}
+function botao(texto, classe, depois, fazer) {
   const b = el("button", { class: classe }, texto);
-  b.onclick = () => {
-    if (b.dataset.certeza) {
-      clearTimeout(t); b.disabled = true;
-      return fazer().finally(() => { b.disabled = false; soltar(); });
-    }
-    b.dataset.certeza = 1; b.textContent = pergunta; b.className = "certeza";
-    t = setTimeout(soltar, 4000);
+  b.onclick = e => {
+    // toque duplo, ou lista que acabou de mudar de lugar: era para outro item
+    if (e.detail > 1 || performance.now() - desenhado < 600) return;
+    // os botões ficam no lugar: se a linha encolhesse, a de baixo subiria
+    // para debaixo do dedo
+    for (const x of b.parentElement.children) x.disabled = true;
+    b.textContent = depois;
+    fazer();
   };
-  function soltar() {
-    delete b.dataset.certeza; b.textContent = texto; b.className = classe;
-  }
   return b;
 }
 async function decidir(i, acao, texto, usar_imagem) {
@@ -253,7 +244,7 @@ async function decidir(i, acao, texto, usar_imagem) {
       { versao: i.versao, texto, usar_imagem: !!usar_imagem });
     if (acao === "aprovar") saindo.set(i.id, i);
     recado({ aprovar: "Aprovado. Publicando em " + conta(i) + ".",
-      salvar: "Salvo.", reprovar: "Reprovado.",
+      salvar: "Salvo.", reprovar: "Reprovado. Está em Descartados.",
       voltar: "De volta para revisão." }[acao]);
     if (aberto && acao === "salvar") { aberto = novo; mudou = false; }
     else fechar(true);
@@ -310,8 +301,10 @@ function abrir(i) {
       b.disabled = false; };
     pe.append(b, el("button", { onclick: () =>
       decidir(aberto, "salvar", caixa.value, usar.checked) }, "Salvar"),
-      confirmar("Reprovar", "nao", "Reprovar?",
-        () => decidir(aberto, "reprovar")));
+      el("button", { class: "nao", onclick: async e => {
+        const b = e.currentTarget; b.disabled = true;
+        await decidir(aberto, "reprovar"); b.disabled = false;
+      } }, "Reprovar"));
   }
   $("#detalhe").replaceChildren(folha, pe);
   pe.hidden = !livre;
@@ -322,6 +315,7 @@ function fechar(sem_perguntar) {
   if (!sem_perguntar && mudou && !confirm("Descartar o que você editou?"))
     return;
   aberto = null; mudou = false; $("#detalhe").close();
+  desenhado = performance.now();     // o toque duplo cairia na lista
 }
 $("#detalhe").addEventListener("cancel", e => { e.preventDefault(); fechar(); });
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
