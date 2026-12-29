@@ -168,7 +168,7 @@ Preparar, uma vez só, no servidor:
 
 1. Instale o que falta: `python -m pip install "pyjwt[crypto]" pillow`.
 2. Copie os blocos `POSTS` e `REVISAO` do `config.example.py` para o `config.py`. Em `POSTS`, `openai_key` é para as charges e `x_bearer_token`, opcional, para os assuntos em alta. O app do X é o mesmo do bloco `REDES`.
-3. Ligue cada conta: `python posts.py autorizar ancapsu`, com o navegador aberto no X **na conta certa**. Repita com `mundoemrevo`, `palacioassombra` e `safesrc` (esta é a @ralbuque). Autorização da conta errada é recusada.
+3. Ligue cada conta: `python posts.py autorizar ancapsu`, com o navegador aberto no X **na conta certa**. Repita com `mundoemrevo`, `palacioassombra` e `safesrc` (esta é a @ralbuque). Autorização da conta errada é recusada. Use uma janela normal do Prompt de Comando, com o mesmo usuário que roda o programa, e não "como administrador". Se já autorizou como administrador e a publicação dá erro de permissão, abra uma janela de administrador e rode uma vez, trocando `USUARIO` pelo que o comando `whoami` mostra na janela normal: `icacls "C:\Git\ancapsi\x_tokens" /grant "USUARIO:(OI)(CI)F" /T`. Depois clique em "Tentar de novo" na página.
 4. Ponha a página na internet, em [dash.cloudflare.com](https://dash.cloudflare.com). O domínio precisa estar ativo na sua conta da Cloudflare. O endereço é o domínio puro (`ancapsuper.com`); se já houver um site nele, a página de revisão toma o lugar.
    1. Zero Trust: no menu, **Zero Trust**. Na primeira vez, escolha um nome de equipe (vai em `equipe`) e o plano **Free**; ele pede um cartão, mas não cobra.
    2. Código por e-mail: em **Zero Trust > Integrations > Identity providers**, **Add new identity provider**, **One-time PIN**. Não vem ligado em contas novas.

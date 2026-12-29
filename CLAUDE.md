@@ -377,7 +377,10 @@ parte combinada: roteiro espera o aval; aprovado, vira vídeo e sai público dir
 X: `x_direto.py`, uma autorização por conta em `x_tokens/`, com o app do bloco
 `REDES`. O @ autorizado tem de ser o `usuario_x` da pasta. Erro que pode ter
 publicado começa com `DUVIDA`: o texto fica travado e "Tentar de novo" procura na
-conta antes. Post longo volta da API cortado em `text`; o inteiro vem em
+conta antes; falha anterior ao envio nunca leva essa marca. Autorizar como administrador
+deixou os arquivos de `x_tokens/` sem escrita para o usuário do programa
+(29/12/2026): `conferir_escrita()` testa na partida e antes de renovar, porque
+renovar sem poder gravar perderia a autorização. Post longo volta da API cortado em `text`; o inteiro vem em
 `note_tweet`. `made_with_ai` é só para mídia (documentação do X).
 
 Página em ancapsuper.com, sem subdomínio (escolha dele): o servidor atende só em

@@ -51,6 +51,14 @@ def arroba(nome) -> str:
     return str(nome or "").strip().lower().lstrip("@")
 
 
+def _administrador() -> bool:
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except (AttributeError, OSError):       # fora do Windows
+        return False
+
+
 def motivo(r) -> str:
     try:
         j = r.json()
@@ -123,11 +131,33 @@ class ClienteX:
         parte.replace(self.token_file)
         return t
 
+    def _sem_permissao(self) -> ErroX:
+        return ErroX(
+            f"o usuário do Windows que roda o programa não pode gravar a "
+            f"autorização da conta @{self.conta}, em {self.token_file.parent}. "
+            "Acontece quando a conta é autorizada numa janela de "
+            "administrador; o README explica como corrigir. Nada foi publicado")
+
+    def conferir_escrita(self) -> None:
+        """Renovar gasta a chave guardada; sem poder gravar a nova, a
+        autorização se perderia. Por isso é conferido antes."""
+        parte = self.token_file.with_suffix(".part")
+        try:
+            for arq, modo in ((self.trava_file, "ab"),
+                              (self.token_file, "r+b"), (parte, "ab")):
+                with open(arq, modo):
+                    pass
+            parte.unlink(missing_ok=True)
+        except PermissionError:
+            raise self._sem_permissao()
+
     def _guardado(self) -> dict:
         try:
             t = json.loads(self.token_file.read_text(encoding="utf-8"))
             t["refresh_token"], t["access_token"], t["vence"], t["conta"]
             return t
+        except PermissionError:
+            raise self._sem_permissao()
         except (OSError, ValueError, KeyError, TypeError):
             raise ErroX(f"a conta @{self.conta} do X ainda não foi autorizada. "
                         f"Rode: {self.comando}")
@@ -150,12 +180,17 @@ class ClienteX:
     def _acesso(self) -> str:
         self.conferir()
         for _ in range(60):
+            try:
+                self.trava_file.open("ab").close()
+            except PermissionError:
+                raise self._sem_permissao()
             with roteiros.trava(self.trava_file) as livre:
                 if livre:
                     # lido de novo: outro comando pode ter acabado de renovar
                     t = self._guardado()
                     if (t["vence"] - time.time() < 600
                             or t["access_token"] == self._recusado):
+                        self.conferir_escrita()
                         try:
                             r = self._token(grant_type="refresh_token",
                                             refresh_token=t["refresh_token"])
@@ -241,6 +276,11 @@ class ClienteX:
             "response_type": "code", "client_id": self.id,
             "redirect_uri": VOLTA, "scope": ESCOPOS, "state": estado,
             "code_challenge": desafio, "code_challenge_method": "S256"})
+        if _administrador():
+            print("\nATENÇÃO: esta janela é de administrador. Se o programa "
+                  "roda com um usuário\nnormal, ele não vai conseguir usar "
+                  "esta autorização: aperte Ctrl+C e repita\nnuma janela "
+                  "normal.")
         # print, e não log: isto não precisa ficar gravado
         print(f"\nAbra este endereço num navegador em que o X esteja com a "
               f"conta @{self.conta}:\n\n{url}\n")

@@ -623,6 +623,7 @@ class Posts:
                              "Tentar de novo confere na conta antes.")
             self._log(f"ALERTA: posts: o item {i['id']} ficou no meio da "
                       "publicação; veja a página de revisão")
+        self.conferir_autorizacoes()
         while True:
             try:
                 item = fila.proximo_aprovado("post")
@@ -635,11 +636,22 @@ class Posts:
                 time.sleep(60)
             time.sleep(3)
 
+    def conferir_autorizacoes(self) -> None:
+        """Na partida: melhor saber agora do que ao aprovar um post."""
+        for nome in contas():
+            try:
+                x = self.cliente_x(ler_conta(nome))
+                if x.token_file.exists():
+                    x.conferir_escrita()
+            except Exception as e:      # noqa: BLE001 — só avisa
+                self._log(f"ERRO nos posts: {nome}: {e}")
+
     def publicar(self, item: dict) -> bool:
         """Publica um item já reservado (situação "publicando")."""
         quem = f"@{item['dados'].get('usuario_x', item['conta'])}"
         # tentativa anterior sem resposta: só publica depois de procurar
         duvida = item["aviso"].startswith(DUVIDA)
+        enviando = False
         try:
             conta = ler_conta(item["conta"])
             x = self.cliente_x(conta)
@@ -653,10 +665,13 @@ class Posts:
                 if item["imagem"] and item["usar_imagem"]:
                     midia = x.subir(CHARGES_DIR / item["imagem"],
                                     "image/jpeg", "tweet_image")
+                enviando = True
                 feito = x.postar(item["texto"], midia)
         except Exception as e:          # noqa: BLE001 — aparece na página
-            # ErroX e ErroPosts garantem que nada saiu; o resto, não
-            duvida = duvida or not isinstance(e, (x_direto.ErroX, ErroPosts))
+            # antes de postar() nada pode ter saído; dentro dele, só ErroX
+            # garante isso
+            duvida = duvida or (enviando
+                                and not isinstance(e, x_direto.ErroX))
             aviso = (f"{DUVIDA}; confira na conta. " if duvida else
                      "") + (str(e) or type(e).__name__)
             fila.mudar(item["id"], ("publicando",), situacao="erro",
