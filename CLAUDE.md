@@ -361,7 +361,8 @@ repetir, e as edições dele). NASCE DESLIGADO.
 **Tudo passa por ele, inclusive @ralbuque, que antes publicava sozinha.** Não
 existe modo automático, de propósito: conteúdo político por IA sem revisão traz
 risco de desinformação e de suspensão das contas. O horário é só o de gerar
-(tolerância de 4 h, 3 tentativas): aprovou, publica na hora; sem decisão em 72 h,
+(tolerância de 4 h, 3 tentativas): aprovou, publica na hora,
+com um toque só e sem pergunta (pedido dele, 29/12/2026); sem decisão em 72 h,
 descarta (pedido dele). Regras que não devem afrouxar: fato só com fonte lida
 (`fonte_url`), que aparece na revisão; nada de respostas, seguir ou curtir
 automáticos; as contas não se citam; charge sempre desenho, com o carimbo de IA.

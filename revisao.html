@@ -106,6 +106,8 @@ const NOMES = { revisar: "Revisar", publicados: "Publicados",
 const ESTADO = { aprovado: "Publicando…", publicando: "Publicando…",
   reprovado: "Reprovado", expirado: "Descartado sem revisão" };
 let aba = "revisar", itens = [], aberto = null, mudou = false, relogio;
+let desenhado = 0;
+const saindo = new Map();     // aprovados aqui, até o resultado aparecer
 
 // tudo entra como texto, nunca como HTML: títulos vêm da internet
 function el(nome, props = {}, ...filhos) {
@@ -148,6 +150,7 @@ async function carregar() {
     const j = await pedir("/api/itens?aba=" + aba);
     if (pedida !== aba) return;
     itens = j.itens;
+    if (aba === "revisar") acompanhar();
     const n = ABAS.revisar.reduce((s, e) => s + (j.quantos[e] || 0), 0);
     document.querySelectorAll("nav button").forEach(b => {
       b.textContent = NOMES[b.dataset.aba]
@@ -162,7 +165,19 @@ async function carregar() {
     }
   } catch (e) { recado(e.message); }
 }
+// diz como terminou a publicação do que foi aprovado nesta página
+function acompanhar() {
+  for (const [id, i] of saindo) {
+    const agora = itens.find(x => x.id === id);
+    if (agora && (agora.versao === i.versao     // lido antes da aprovação
+        || ["aprovado", "publicando"].includes(agora.situacao))) continue;
+    saindo.delete(id);
+    recado(agora ? `Não publicou em ${conta(i)}. O motivo está na lista.`
+      : `Publicado em ${conta(i)}.`);
+  }
+}
 function desenhar() {
+  desenhado = performance.now();
   if (!itens.length) {
     $("#lista").replaceChildren(el("p", { class: "vazio" },
       aba === "revisar" ? "Nada para revisar agora." : "Nada aqui ainda."));
@@ -173,8 +188,7 @@ function desenhar() {
     const a = el("div");
     if (["pendente", "erro"].includes(i.situacao)) {
       a.append(
-        confirmar(i.situacao === "erro" ? "Tentar de novo" : "Aprovar", "sim",
-          "Publicar já?", () => decidir(i, "aprovar", i.texto, i.usar_imagem)),
+        aprovar(i),
         el("button", { onclick: () => abrir(i) }, "Editar"),
         confirmar("Reprovar", "nao", "Reprovar?",
           () => decidir(i, "reprovar")));
@@ -204,7 +218,19 @@ function link(url, texto) {
   return /^https:\/\//.test(url) ? el("a", { href: url, target: "_blank",
     rel: "noopener noreferrer" }, texto || url) : el("span", {}, url);
 }
-// a publicação é na hora e não tem volta: na lista, pede um segundo toque
+// um toque aprova e publica, sem pergunta (pedido do Ricardo)
+function aprovar(i) {
+  const b = el("button", { class: "sim" },
+    i.situacao === "erro" ? "Tentar de novo" : "Aprovar");
+  b.onclick = () => {
+    // a lista acabou de mudar de lugar: o toque era para outro item
+    if (performance.now() - desenhado < 400) return;
+    b.parentElement.replaceChildren(
+      el("span", { class: "fraco" }, ESTADO.aprovado));
+    decidir(i, "aprovar", i.texto, i.usar_imagem);
+  };
+  return b;
+}
 function confirmar(texto, classe, pergunta, fazer) {
   let t;
   const b = el("button", { class: classe }, texto);
@@ -225,6 +251,7 @@ async function decidir(i, acao, texto, usar_imagem) {
   try {
     const novo = await pedir(`/api/item/${i.id}/${acao}`,
       { versao: i.versao, texto, usar_imagem: !!usar_imagem });
+    if (acao === "aprovar") saindo.set(i.id, i);
     recado({ aprovar: "Aprovado. Publicando em " + conta(i) + ".",
       salvar: "Salvo.", reprovar: "Reprovado.",
       voltar: "De volta para revisão." }[acao]);
@@ -232,7 +259,10 @@ async function decidir(i, acao, texto, usar_imagem) {
     else fechar(true);
     await carregar();
     return true;
-  } catch (e) { recado(e.message); await carregar(); return false; }
+  } catch (e) {
+    $("#lista").dataset.marca = "";     // devolve os botões
+    await carregar(); recado(e.message); return false;
+  }
 }
 function abrir(i) {
   aberto = i; mudou = false;
@@ -307,6 +337,7 @@ async function doLink() {
 addEventListener("hashchange", () => location.hash && doLink());
 doLink();
 setInterval(() => { if (!document.hidden) carregar(); }, 10000);
+setInterval(() => { if (saindo.size && aba === "revisar") carregar(); }, 1500);
 </script>
 </body>
 </html>

@@ -634,7 +634,7 @@ class Posts:
                 self._log(f"ERRO nos posts: publicação: "
                           f"{type(e).__name__}: {e}")
                 time.sleep(60)
-            time.sleep(3)
+            time.sleep(1)
 
     def conferir_autorizacoes(self) -> None:
         """Na partida: melhor saber agora do que ao aprovar um post."""
