@@ -569,7 +569,7 @@ def verificar(gerador) -> None:
         aprovados, falhas = pub.aprovados(), []
         for arq, titulo in aprovados:
             pub.p("-" * 60)
-            pub.p(f"REDES: {arq.stem} ficou público no YouTube")
+            pub.p(f"REDES: {arq.stem} está público no YouTube")
             try:        # um vídeo com problema não segura os outros
                 plano = pub.planejar(arq)
                 plano["titulo"] = titulo    # pode ter sido mudado no Studio

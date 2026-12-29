@@ -103,6 +103,8 @@ def mudar(item_id: int, de, versao: int = None, **novo) -> dict:
     versao, se ninguém mexeu nele depois que a página foi aberta."""
     novo["mudou"] = time.time()
     assert set(novo) <= set(CAMPOS)
+    if "dados" in novo:
+        novo["dados"] = json.dumps(novo["dados"], ensure_ascii=False)
     sql = (f"UPDATE itens SET {', '.join(f'{c}=?' for c in novo)}, "
            f"versao=versao+1 WHERE id=? AND situacao IN "
            f"({','.join('?' * len(de))})")

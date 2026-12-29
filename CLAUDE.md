@@ -80,12 +80,12 @@ Primeira etapa do canal de teste feito por IA. O watcher chama
 dia em horários espalhados (`horarios`, pedido do Ricardo), no fuso de
 `CLOCK_UTC_OFFSET`: o relógio do servidor está 5 h atrás de Brasília. O horário é
 o de estar pronto no YouTube: começa `antecedencia` (30 min) antes, porque cada
-vídeo levou de 14 a 19 min. Cada horário faz UM vídeo do começo ao fim, com pauta
-escolhida na hora. `hora` e `quantidade`, ainda escritos no config.py do servidor,
+vídeo levou de 14 a 19 min. Cada horário escreve UM roteiro, com pauta escolhida
+na hora, e para aí: o resto espera o aval (ver Aprovação e produção). `hora` e `quantidade`, ainda escritos no config.py do servidor,
 são ignorados. Etapas: listagem do Visão Libertária → escolha (1 + 3 reservas) → checagem com busca na web (dossiê com
 VEREDITO) → rascunho → revisão contra os 9 roteiros anteriores → encurta até
-2x se passar de `max_palavras` → `.md` + `.json` em `roteiros/<data>/` +
-`notify()`. O `.json` é a entrada das próximas etapas (voz, avatar, imagens).
+2x se passar de `max_palavras` → `.md` + `.json` em `roteiros/<data>/` + fila de
+revisão. O `.json` é a entrada das próximas etapas (voz, avatar, imagens).
 `roteiros/estado.json` guarda a situação de cada horário (`dia.vagas`) e as URLs
 usadas: queda da API retoma de onde parou, máx. 3 tentativas por horário, com 30
 min de intervalo; o horário seguinte não espera. Horário com mais de `TOLERANCIA`
@@ -105,15 +105,33 @@ o `max_palavras` do config.py: o do servidor tinha 600 escrito. Medido em
 **O teto de palavras é estimativa; a garantia é `MAXIMO_SEGUNDOS` (175),
 medido no áudio real** (pedido do Ricardo: sempre abaixo de 3 min). A narração
 que passa é encurtada pelo Claude (`encurtar()`, só cortes, conferido por
-`conferir_corte()`) e refeita, até `MAX_NARRACOES` (3); o texto original fica em
-`--longo.txt`. Se ainda passar: ERRO, sem HeyGen (`gerar`/`preparar` recusam) e
+`conferir_corte()`). No roteiro aprovado, o corte volta para a revisão
+(`TextoLongo`); no comando `narracao.py narrar`, é refeita, até `MAX_NARRACOES`
+(3), com o original em `--longo.txt`. Se ainda passar: ERRO, sem HeyGen (`gerar`/`preparar` recusam) e
 sem envio. `montar` continua permitido, só para ver.
+
+## Aprovação e produção (`producao.py`)
+
+Desde 29/12/2026, a pedido do Ricardo: **todo roteiro passa pela página de
+revisão, e nada é narrado nem pago antes**. `pedir_aval()` põe na fila o texto
+exato que vai ser falado (já adaptado para a voz), o título que vai para o
+YouTube, o que conferir e as fontes. Aprovado, a thread `producao` narra, faz o
+vídeo e o envia **público** direto (escolha dele: já revisou o texto), sem esperar
+horário; um por vez. Sem decisão em 72 h, descarta. Sem a página, nenhum roteiro é
+gerado. Regras que não devem afrouxar: o que vai ao ar é o texto aprovado, e
+qualquer corte volta para ele; público só por `producao.py`, os comandos continuam
+não listados. A data da chamada é trocada pela do dia da gravação
+(`trocar_data()`, `gravado_em` no `.json`). Falha vira "erro" com o motivo, e
+"Tentar de novo" continua de onde parou; se o programa cair, retoma sozinho.
+Depois que o envio começa (`dados.enviando`), o texto trava e o vídeo não é
+refeito, para não ir em dobro. A capa entra depois que o YouTube processa; se
+faltar, o programa tenta por um dia. Travas separadas: `TRAVA_FILE` para escrever
+roteiros, `PRODUCAO_FILE` para voz, vídeo e envio (programa e comandos).
 
 ## Narração (`narracao.py`, bloco `NARRACAO`)
 
-Segunda etapa do canal de teste. `roteiros.py` chama `narrar_novo()` depois de
-gravar o estado do dia, na mesma thread; qualquer falha vira "ERRO na
-narração" e não refaz nem perde o roteiro. O roteiro é sempre escrito para o
+Segunda etapa do canal de teste, chamada por `producao.py`. A adaptação para a
+voz (`texto()`) é feita antes, ao pedir o aval. O roteiro é sempre escrito para o
 Peter; voz com `genero: "f"` ou `apresentacao` passa por `adaptar()` (Claude),
 e `conferir_adaptacao()` recusa se números ou marcações mudarem ou se mais de
 25% do texto for trocado. Assim o mesmo roteiro pode ser comparado em várias
@@ -160,8 +178,7 @@ fundo cinza liso. O cenário faz parte do visual ("look") do avatar: para mudar 
 baixa as fotos; `teste --avatar ID` experimenta). Não usamos `background` nem
 `remove_background`: recorte de cabelo solto deixa halo, e a documentação não
 garante o recorte em avatar de foto. Trocar o `avatar_id` muda a chave do pedido:
-o vídeo já pago é refeito e cobrado se rodar `gerar`. `automatico: False` de propósito: o Ricardo aprova o áudio antes
-de pagar. `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
+o vídeo já pago é refeito e cobrado se rodar `gerar`. `automatico: False` impede que o roteiro aprovado vire vídeo (nada é pago). `<base>.json` guarda trechos e `video_id`: cair e rodar de novo retoma
 o pedido, e a Idempotency-Key evita cobrança dupla. O plano Pro do site NÃO cobre
 a API (saldo à parte); quem quiser usar os créditos do plano faz `preparar` →
 site → `montar`.
@@ -214,11 +231,10 @@ O movimento anda 1 ponto a cada 2 quadros em yuv444: outro passo treme.
 
 Última etapa do canal de teste, que é o **@ancap_si** (não confundir com o
 principal, @ancap_su). `conferir_canal()` compara o @ da autorização com
-`YOUTUBE["canal"]` antes de todo envio e recusa qualquer outro. Sempre não
-listado, com `containsSyntheticMedia`; `public` é recusado de propósito, porque
-o Ricardo aprova no Studio, e os escopos (upload + leitura) nem permitem editar.
-`video.produzir_novo` chama `enviar_novo()`: a chave geral da cadeia diária é
-`VIDEO["automatico"]` (a que gasta). `<base>--youtube.json` guarda título, frase
+`YOUTUBE["canal"]` antes de todo envio e recusa qualquer outro. Sempre com
+`containsSyntheticMedia`. Público só com `publico=True`, que só o `producao.py`
+passa, para roteiro aprovado; pelos comandos, não listado. Os escopos (upload +
+leitura) não permitem editar depois. `<base>--youtube.json` guarda título, frase
 da capa, id e a sessão do envio, gravada ANTES dos bytes: cair no meio retoma e
 não duplica. `--imagens.json` → `creditos` entra na descrição (licença CC BY);
 ilegível = não envia. `refeito()`: se o .mp4 mudou depois do
@@ -231,7 +247,7 @@ só a thumbnail. Regras do Google conferidas em 12/2026: desde 02/11/2026
 projeto não verificado não trava mais o vídeo como privado; 100 envios/dia;
 autorização de projeto "External" em teste vence em 7 dias. Token em
 `youtube_token.json`, só no servidor. Se a cadeia parar no meio (HeyGen fora do
-ar), ela não recomeça sozinha: rodar `video.py gerar` e `envio.py enviar`.
+ar), "Tentar de novo" na página continua de onde parou.
 
 ## Capa (`capas.py`)
 
@@ -305,8 +321,8 @@ maiúsculas. `video.py avatares` lista os IDs da conta do HeyGen.
 ## Redes da Sibila (`redes.py`, bloco `REDES`)
 
 Instagram e TikTok pela Ayrshare, num perfil só do ANCAPSI (escolha do
-Ricardo, 22/12/2026); X direto, desde 25/12/2026 (ver abaixo). O aval dele é
-tornar o vídeo público no YouTube: o watcher
+Ricardo, 22/12/2026); X direto, desde 25/12/2026 (ver abaixo). O aval é o
+vídeo estar público no YouTube (hoje ele já entra assim): o watcher
 chama `detect_redes()` a cada ciclo, em thread própria, que lê a situação com a
 autorização do `envio.py`. Só valem vídeos enviados depois de ligar
 (`roteiros/redes_inicio.json`) e há menos de 7 dias. NUNCA chamar a Ayrshare sem
@@ -372,8 +388,8 @@ a IA, e o teto é 25.000. As 12 últimas correções dele vão no pedido, para e
 editar cada vez menos. `trocas` força as grafias ucranianas.
 
 `revisao.db` (SQLite, só no servidor) é a fila, com situação e `versao`: decisão
-em página desatualizada dá conflito. `fila.tipo` já prevê os roteiros, próxima
-parte combinada: roteiro espera o aval; aprovado, vira vídeo e sai público direto.
+em página desatualizada dá conflito. `tipo` é `post` ou `roteiro` (ver Aprovação e
+produção).
 
 X: `x_direto.py`, uma autorização por conta em `x_tokens/`, com o app do bloco
 `REDES`. O @ autorizado tem de ser o `usuario_x` da pasta. Erro que pode ter

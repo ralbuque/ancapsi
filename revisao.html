@@ -27,7 +27,7 @@ button { font:inherit; min-height:44px; padding:8px 16px; border-radius:8px;
   border:1px solid var(--linha); background:var(--papel); color:var(--texto);
   cursor:pointer; }
 button:disabled { opacity:.5; cursor:default; }
-button:focus-visible, textarea:focus-visible, a:focus-visible {
+button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible {
   outline:3px solid var(--marca); outline-offset:1px; }
 .sim { background:var(--sim); border-color:var(--sim); color:#fff; }
 .nao { color:var(--nao); }
@@ -52,9 +52,14 @@ dialog::backdrop { background:#0009; }
 .topo { display:flex; justify-content:space-between; align-items:start;
   gap:12px; }
 h2 { font-size:18px; margin:0; }
-textarea { width:100%; min-height:240px; margin-top:12px; padding:12px;
+textarea, input[type=text] { width:100%; margin-top:12px; padding:12px;
   font:inherit; color:inherit; background:var(--fundo);
-  border:1px solid var(--linha); border-radius:8px; resize:vertical; }
+  border:1px solid var(--linha); border-radius:8px; }
+textarea { min-height:240px; resize:vertical; }
+textarea.longo { min-height:min(560px, 55dvh); }
+input[type=text] { font-weight:600; }
+.passou { color:var(--nao); }
+dd ul { margin:0; padding-left:20px; } dd li { margin-bottom:4px; }
 .pe { position:sticky; bottom:0; display:flex; gap:8px; padding:12px 20px;
   background:var(--papel); border-top:1px solid var(--linha); }
 .pe .sim { flex:1; }
@@ -134,12 +139,24 @@ async function pedir(caminho, corpo) {
   if (!r.ok) throw new Error(j.erro || "Não deu certo.");
   return j;
 }
-const conta = i => i.tipo === "post" ? "@" + (i.dados.usuario_x || i.conta)
-  : i.conta;
-const nomeTipo = i => i.tipo === "post" ? "Post no X" : i.tipo;
+const roteiro = i => i.tipo === "roteiro";
+const conta = i => roteiro(i) ? i.conta
+  : "@" + (i.dados.usuario_x || i.conta);
+const nomeTipo = i => roteiro(i) ? "Vídeo do ANCAPSI" : "Post no X";
+function estado(i) {
+  if (!roteiro(i)) return ESTADO[i.situacao] || "";
+  if (i.situacao === "aprovado") return "Aprovado, na fila do vídeo";
+  if (i.situacao === "publicando") return (i.dados.etapa || "Começando") + "…";
+  return ESTADO[i.situacao] || "";
+}
 const quando = t => new Date(t * 1000).toLocaleString("pt-BR",
   { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const mesmoDia = t => new Date(t * 1000).toDateString()
+  === new Date().toDateString();
 const duvida = i => i.aviso.startsWith("Pode ter saído");
+const PALAVRAS_POR_SEGUNDO = 2.75, MAXIMO_SEGUNDOS = 175;   // roteiros.py
+const palavras = t => t.replace(/\[NA TELA[^\]]*\]/g, " ").split(/\s+/)
+  .filter(Boolean).length;
 const tamanho = t => [...t.normalize("NFC")
   .replace(/https?:\/\/\S+/g, "x".repeat(23))].length;
 
@@ -191,8 +208,9 @@ function desenhar() {
         el("button", { onclick: () => abrir(i) }, "Editar"),
         reprovar(i));
     } else {
-      a.append(el("span", { class: "fraco" }, ESTADO[i.situacao] || ""));
-      if (i.url) a.append(link(i.url, "Ver no X"));
+      a.append(el("span", { class: "fraco" }, estado(i)));
+      if (i.url) a.append(link(i.url,
+        roteiro(i) ? "Ver no YouTube" : "Ver no X"));
       if (aba === "descartados") a.append(
         el("button", { onclick: () => decidir(i, "voltar") }, "Recuperar"));
       a.append(el("button", { onclick: () => abrir(i) }, "Detalhes"));
@@ -220,7 +238,7 @@ function link(url, texto) {
 // recuperar em Descartados
 function aprovar(i) {
   return botao(i.situacao === "erro" ? "Tentar de novo" : "Aprovar", "sim",
-    ESTADO.aprovado, () => decidir(i, "aprovar", i.texto, i.usar_imagem));
+    roteiro(i) ? "Aprovado" : ESTADO.aprovado, () => decidir(i, "aprovar", i.texto, i.usar_imagem));
 }
 function reprovar(i) {
   return botao("Reprovar", "nao", "Reprovando…", () => decidir(i, "reprovar"));
@@ -238,12 +256,16 @@ function botao(texto, classe, depois, fazer) {
   };
   return b;
 }
-async function decidir(i, acao, texto, usar_imagem) {
+async function decidir(i, acao, texto, usar_imagem, titulo) {
   try {
     const novo = await pedir(`/api/item/${i.id}/${acao}`,
-      { versao: i.versao, texto, usar_imagem: !!usar_imagem });
-    if (acao === "aprovar") saindo.set(i.id, i);
-    recado({ aprovar: "Aprovado. Publicando em " + conta(i) + ".",
+      { versao: i.versao, texto, usar_imagem: !!usar_imagem,
+        titulo: titulo ?? i.titulo });
+    // o vídeo leva uns 20 minutos: o andamento aparece na lista
+    if (acao === "aprovar" && !roteiro(i)) saindo.set(i.id, i);
+    recado({ aprovar: roteiro(i)
+        ? "Aprovado. O vídeo vai ser feito e sai público no YouTube."
+        : "Aprovado. Publicando em " + conta(i) + ".",
       salvar: "Salvo.", reprovar: "Reprovado. Está em Descartados.",
       voltar: "De volta para revisão." }[acao]);
     if (aberto && acao === "salvar") { aberto = novo; mudou = false; }
@@ -259,11 +281,25 @@ function abrir(i) {
   aberto = i; mudou = false;
   const d = i.dados, livre = ["pendente", "erro"].includes(i.situacao);
   const caixa = el("textarea", { value: i.texto,
-    readOnly: !livre || duvida(i) });
-  caixa.setAttribute("aria-label", "Texto do post");
+    class: roteiro(i) ? "longo" : "",
+    readOnly: !livre || duvida(i) || !!d.enviando });
+  caixa.setAttribute("aria-label", roteiro(i) ? "Texto do vídeo"
+    : "Texto do post");
+  const titulo = roteiro(i) && el("input", { type: "text", value: i.titulo,
+    maxLength: 100, readOnly: caixa.readOnly, oninput: () => mudou = true });
+  if (titulo) titulo.setAttribute("aria-label", "Título no YouTube");
   const conta_ = el("div", { class: "fraco" });
-  const contar = () => conta_.textContent =
-    `${tamanho(caixa.value)} caracteres`;
+  const contar = () => {
+    if (!roteiro(i)) {
+      conta_.textContent = `${tamanho(caixa.value)} caracteres`; return;
+    }
+    const n = palavras(caixa.value), s = Math.round(n / PALAVRAS_POR_SEGUNDO);
+    const passou = s > MAXIMO_SEGUNDOS;
+    conta_.className = passou ? "fraco passou" : "fraco";
+    conta_.textContent = `${n} palavras, cerca de ${Math.floor(s / 60)}min`
+      + String(s % 60).padStart(2, "0") + "s"
+      + (passou ? ". Passa do limite de 2min55s: corte um pouco." : "");
+  };
   caixa.oninput = () => { mudou = true; contar(); };
   contar();
   const usar = el("input", { type: "checkbox", checked: !!i.usar_imagem,
@@ -271,9 +307,13 @@ function abrir(i) {
   const ficha = el("dl");
   const linha = (nome, ...v) => v.some(Boolean) &&
     ficha.append(el("dt", {}, nome), el("dd", {}, ...v));
+  const lista = (itens, f) => itens && itens.length
+    && el("ul", {}, ...itens.map(x => el("li", {}, f(x))));
+  linha("Conferir", lista(d.conferir, x => x));
+  linha("Fontes", lista(d.fontes, f => link(f.url, f.nome)));
   linha("Fonte", d.fonte_url && link(d.fonte_url, d.fonte_nome || i.titulo),
     d.data_publicacao && ` (${d.data_publicacao})`);
-  linha("Título da fonte", i.titulo);
+  if (!roteiro(i)) linha("Título da fonte", i.titulo);
   linha("Outras fontes", ...(d.fontes_extras || []).slice(0, 6)
     .map(u => el("div", {}, link(u))));
   linha("Por que este tema", d.justificativa);
@@ -287,7 +327,10 @@ function abrir(i) {
       el("div", { class: "fraco" }, `${nomeTipo(i)}, ${quando(i.criado)}`)),
       el("button", { onclick: () => fechar() }, "Fechar")),
     i.aviso && el("p", { class: "erro" }, i.aviso),
-    caixa, conta_,
+    livre && roteiro(i) && !mesmoDia(i.criado) && el("p", { class: "erro" },
+      "Escrito em outro dia: confira palavras como \"hoje\" e \"ontem\". "
+      + "A data da chamada é acertada sozinha."),
+    titulo, caixa, conta_,
     i.imagem && el("div", { class: "imagem" },
       el("img", { src: "/imagem/" + i.id, alt: d.charge_descricao || "Charge" }),
       el("label", {}, usar, "Publicar com a charge")),
@@ -295,12 +338,15 @@ function abrir(i) {
   const pe = el("div", { class: "pe" });
   if (livre) {
     const b = el("button", { class: "sim" },
-      i.situacao === "erro" ? "Tentar de novo" : "Aprovar e publicar");
+      i.situacao === "erro" ? "Tentar de novo" : roteiro(i)
+        ? "Aprovar e fazer o vídeo" : "Aprovar e publicar");
     b.onclick = async () => { b.disabled = true;
-      await decidir(aberto, "aprovar", caixa.value, usar.checked);
+      await decidir(aberto, "aprovar", caixa.value, usar.checked,
+        titulo ? titulo.value : i.titulo);
       b.disabled = false; };
     pe.append(b, el("button", { onclick: () =>
-      decidir(aberto, "salvar", caixa.value, usar.checked) }, "Salvar"),
+      decidir(aberto, "salvar", caixa.value, usar.checked,
+        titulo ? titulo.value : i.titulo) }, "Salvar"),
       el("button", { class: "nao", onclick: async e => {
         const b = e.currentTarget; b.disabled = true;
         await decidir(aberto, "reprovar"); b.disabled = false;

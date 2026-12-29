@@ -205,8 +205,8 @@ ACERVO_MAX_MB = 500
 
 # --- Gerador diário de roteiros (roteiros.py) ---
 # Em cada horário, escolhe uma notícia do Visão Libertária, checa os fatos na
-# internet e escreve o roteiro. Grava em roteiros/AAAA-MM-DD/ e envia pelos canais de
-# ALERTS. Não publica nada. Usa ANTHROPIC_API_KEY e "pip install anthropic".
+# internet e escreve o roteiro. Põe na página de revisão
+# (REVISAO); aprovado por você, vira vídeo público. Usa ANTHROPIC_API_KEY e "pip install anthropic".
 # Fazer um agora, além dos horários: python ancapsi.py roteiros
 ROTEIROS = {
     "enabled": True,
@@ -227,7 +227,7 @@ ROTEIROS = {
 }
 
 # --- Narração dos roteiros com o ElevenLabs (narracao.py) ---
-# Cada roteiro novo é narrado nas vozes de "usar". Sem api_key, fica desligada.
+# Narra os roteiros aprovados; "usar" só vale no comando narracao.py. Sem api_key, fica desligada.
 # Chave: elevenlabs.io > Developers > API Keys.
 # Achar vozes:   python narracao.py vozes feminina
 # Testar vozes:  python narracao.py amostra      (uma frase, ~1 centavo cada)
@@ -268,13 +268,13 @@ VIDEO = {
     # heygen-avatar-6-turbo 3 | heygen-avatar-6 6 | avatar_v 7,20
     "motor": "avatar_iii",
     "fracao": 0.35,             # parte do vídeo com ela na tela; 1 = tudo
-    "automatico": False,        # True: gera E PAGA sozinho após a narração
+    "automatico": False,        # True: roteiro aprovado vira vídeo, E É PAGO
 }
 
 # --- Frida Luxemburgo, a segunda apresentadora (apresentadoras.py) ---
 # Sátira: elogia o governo para criticá-lo. Desligada, a Sibila faz tudo.
 # Fazer um vídeo dela agora, mesmo desligada: python ancapsi.py roteiros frida
-# (sem voice_id, sai só o texto)
+# (o roteiro vai para a página de revisão)
 FRIDA = {
     "enabled": False,           # True: assume os horários abaixo
     "horarios": [],             # ex.: ["12:00", "18:00"]. Horário que também
@@ -323,18 +323,17 @@ IMAGENS = {
 }
 
 # --- Envio ao canal de teste no YouTube (envio.py) ---
-# Os vídeos entram como NÃO LISTADOS; deixar público é com você, no Studio.
+# Roteiro aprovado na página de revisão sai PÚBLICO; pelos comandos abaixo,
+# NÃO LISTADO.
 # Como criar client_id e client_secret: README.md, "Envio ao YouTube".
 # Ligar ao canal (uma vez):  python envio.py autorizar
 # Enviar:                    python envio.py enviar 1   (1 = roteiro 1 do dia)
-# Com VIDEO["automatico"] = True, roteiro, narração, vídeo e envio rodam em
-# sequência todo dia, sem você mandar.
 YOUTUBE = {
     "client_id": "",
     "client_secret": "",
     "canal": "@ancap_si",       # com outro canal autorizado, nada é enviado
-    "automatico": True,         # False: vídeo automático, mas envio manual
-    # "privacidade": "unlisted",  # ou "private"
+    "automatico": True,         # False: nem o roteiro aprovado é enviado
+    # "privacidade": "unlisted",  # nos comandos; ou "private"
     # "tags": ["notícias", "libertarianismo"],
 }
 
@@ -348,7 +347,7 @@ REDES = {
     "profile_key": "",          # Profile Key do perfil do ANCAPSI
     # @ do ANCAPSI em cada rede; deixe vazia a que não for usar
     "contas": {"instagram": "", "tiktok": "", "x": ""},
-    # True: quando VOCÊ deixar o vídeo público no YouTube, ele sai nas redes
+    # True: vídeo público no YouTube sai também nas redes
     # False: só com o comando publicar
     "automatico": True,
     # X: Client ID e Client Secret (OAuth 2.0) do seu app em console.x.com,

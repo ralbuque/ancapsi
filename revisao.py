@@ -79,13 +79,25 @@ def agir(item_id: int, acao: str, q: dict) -> dict:
         texto = str(q["texto"]).replace("\r\n", "\n").strip()
         if not item:
             raise fila.Conflito("item não encontrado")
+        novo = {}
+        if item["tipo"] == "roteiro":
+            import producao
+            # vai para o YouTube como está aqui: não há outra conferência
+            novo["titulo"] = " ".join(str(q["titulo"]).split())
+            producao.verificar(novo["titulo"], texto)
+            if (item["dados"].get("enviando")
+                    and (texto, novo["titulo"]) != (item["texto"],
+                                                    item["titulo"])):
+                raise ValueError("o vídeo já foi feito e começou a ser "
+                                 "enviado: o texto não pode mais mudar. Tente "
+                                 "de novo ou reprove")
         if not texto:
             raise ValueError("o texto está vazio")
         import posts
         maximo = int(item["dados"].get("max_caracteres") or 25000)
         if posts.contar(texto) > maximo:
             raise ValueError(f"o texto passa de {maximo} caracteres")
-        novo = {"texto": texto, "usar_imagem": int(bool(q["usar_imagem"]))}
+        novo.update(texto=texto, usar_imagem=int(bool(q["usar_imagem"])))
         if acao == "aprovar":
             novo["situacao"] = "aprovado"
         # se o post pode ter saído, o texto fica travado: é por ele que o

@@ -11,9 +11,9 @@ YouTube na hora. A cada horário:
   3. checa os fatos na internet, escreve, revisa e encurta até caber em
      "max_palavras";
   4. grava em roteiros/AAAA-MM-DD/ (.md para ler, .json para as próximas
-     etapas) e envia pelos canais de ALERTS (e-mail/Telegram).
+     etapas) e põe na fila da página de revisão (producao.py).
 
-Nada é publicado: os roteiros são para o Ricardo ler e aprovar.
+Nada é narrado, pago nem publicado antes de o Ricardo aprovar o texto.
 Cada passo é mostrado no console e no log.txt com o prefixo [roteiros].
 Fazer um agora, além dos horários: python ancapsi.py roteiros
 Com outra pessoa:  python ancapsi.py roteiros frida   (ou peter)
@@ -34,7 +34,8 @@ import apresentadoras
 BASE_DIR = Path(__file__).resolve().parent
 SAIDA_DIR = BASE_DIR / "roteiros"
 ESTADO_FILE = SAIDA_DIR / "estado.json"
-TRAVA_FILE = SAIDA_DIR / "executando.lock"
+TRAVA_FILE = SAIDA_DIR / "executando.lock"         # escrever roteiros
+PRODUCAO_FILE = SAIDA_DIR / "produzindo.lock"      # voz, vídeo e envio
 GUIA_FILE = BASE_DIR / "roteiros_estilo.md"
 EXEMPLO_FILE = BASE_DIR / "roteiros_exemplo.md"
 EXEMPLO_FRIDA_FILE = BASE_DIR / "roteiros_frida.md"
@@ -594,24 +595,17 @@ class Gerador:
             ensure_ascii=False, indent=1), encoding="utf-8")
         arq.write_text(texto, encoding="utf-8")
         self.p(f"Roteiro gravado em {arq}")
-        canais = self._notify(
-            f"Roteiro {num}{f' ({self.quem.capitalize()})' if self.quem else ''}: "
-            f"{rot['titulo'][:90]}", texto)
-        if canais:
-            self.p(f"Enviado por: {', '.join(canais)}")
-        else:
-            self.p("AVISO: não foi enviado por e-mail nem Telegram (confira "
-                   "ALERTS no config.py); leia o arquivo acima.")
         return arq
 
-    def narrar(self, arq: Path) -> None:
-        """Próxima etapa (narracao.py). Um problema nela não afeta os
-        roteiros. O import fica aqui para o gerador funcionar sem ela."""
+    def pedir_aval(self, arq: Path) -> None:
+        """Põe na fila de revisão (producao.py). O import fica aqui porque
+        aquele módulo importa este."""
         try:
-            import narracao
-            narracao.narrar_novo(self, arq)
+            import producao
+            producao.pedir_aval(self, arq.with_suffix(".json"))
         except Exception as e:      # noqa: BLE001
-            self._log(f"ERRO na narração: {type(e).__name__}: {e}")
+            self.erro(f"{arq.name} ficou pronto, mas não entrou na fila de "
+                      f"revisão: {type(e).__name__}: {e}")
 
     def roteiros_recentes(self, qtd: int = 9, todos: bool = False) -> list:
         """Últimos roteiros do mesmo estilo (ou todos), do mais novo para o
@@ -713,7 +707,7 @@ class Gerador:
                                     + [pauta["url"]])[-1000:]
                 self.salvar_estado(estado)
                 if arq:         # depois de salvar: falha aqui não refaz nada
-                    self.narrar(arq)
+                    self.pedir_aval(arq)
             if not entregues:
                 vaga["concluido"] = True
                 self.salvar_estado(estado)

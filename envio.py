@@ -5,11 +5,13 @@
   1. confere se a autorização é mesmo do canal de YOUTUBE["canal"]; com
      qualquer outro canal, não envia nada;
   2. escreve a frase da thumbnail (Claude) e desenha a thumbnail;
-  3. envia o vídeo como NÃO LISTADO, marcado como conteúdo sintético;
-  4. avisa pelos canais de ALERTS, com o link e o que conferir.
+  3. envia o vídeo, marcado como conteúdo sintético: PÚBLICO se o Ricardo
+     aprovou o roteiro na página de revisão (producao.py); pelos comandos
+     abaixo, sempre NÃO LISTADO;
+  4. avisa pelos canais de ALERTS, com o link.
 
-O programa nunca deixa um vídeo público: quem faz isso é o Ricardo, no
-YouTube Studio. A autorização pedida ao Google nem permite mudar isso depois.
+A autorização pedida ao Google não permite mudar o vídeo depois: para isso,
+o YouTube Studio.
 
 Saída em roteiros/AAAA-MM-DD/video/:
   <roteiro>--<voz>--capa.jpg       thumbnail; pode ser trocada por outra
@@ -55,8 +57,8 @@ PADROES = {
     "client_id": "",            # sem os dois, o envio fica desligado
     "client_secret": "",
     "canal": "@ancap_si",       # único canal que pode receber os vídeos
-    "privacidade": "unlisted",  # ou "private"; "public" não é aceito
-    "automatico": True,         # envia o vídeo que VIDEO["automatico"] fizer
+    "privacidade": "unlisted",  # só nos comandos; ou "private"
+    "automatico": True,         # False: nem o roteiro aprovado é enviado
     "categoria": "25",          # Notícias e política
     "tags": ["notícias", "libertarianismo", "ancapsi", "política", "economia"],
     "aviso_ia": "A apresentadora e a voz deste vídeo foram criadas com "
@@ -87,6 +89,7 @@ class Enviador:
         self.g = gerador        # roteiros.Gerador: chamadas ao Claude e log
         self._acesso, self._vence = "", 0.0
         self._canal_ok = False
+        self.ficou, self.falha = "", ""     # situação no canal; último erro
 
     def p(self, msg: str) -> None:
         for linha in str(msg).splitlines() or [""]:
@@ -282,16 +285,7 @@ class Enviador:
         if not plano["mp4"].exists():
             raise ErroEnvio(f"falta o vídeo {plano['mp4'].name}. Faça com: "
                             f"python video.py gerar {arq.stem[:2]}")
-        if plano["arq"].exists():
-            # ilegível: parar. Recomeçar poderia enviar o vídeo duas vezes
-            try:
-                plano["est"] = json.loads(
-                    plano["arq"].read_text(encoding="utf-8"))
-            except ValueError:
-                raise ErroEnvio(f"{plano['arq'].name} está ilegível; corrija "
-                                "ou apague, se o vídeo não foi enviado")
-        else:
-            plano["est"] = {}
+        plano["est"] = ler_estado(plano["arq"])
         return plano
 
     def textos(self, plano: dict, nova_capa: bool = False) -> None:
@@ -455,10 +449,11 @@ class Enviador:
 
     # ------------------------------- ENVIO -----------------------------
 
-    def enviar(self, plano: dict) -> None:
+    def enviar(self, plano: dict, publico: bool = False) -> None:
+        """publico só com o roteiro aprovado na página (producao.py)."""
         est, mp4 = plano["est"], plano["mp4"]
-        priv = self.cfg["privacidade"]
-        if priv not in PRIVACIDADES:
+        priv = "public" if publico else self.cfg["privacidade"]
+        if not publico and priv not in PRIVACIDADES:
             raise ErroEnvio(f"YOUTUBE[\"privacidade\"] = {priv!r} não é "
                             "aceito; use \"unlisted\" ou \"private\". Para "
                             "deixar público, use o YouTube Studio")
@@ -487,7 +482,7 @@ class Enviador:
                     "privacyStatus": priv, "containsSyntheticMedia": True,
                     "selfDeclaredMadeForKids": False}}
             self.p(f"  enviando {mp4.name}, {total / 1048576:.0f} MB, como "
-                   f"{PRIVACIDADES[priv]}, marcado como conteúdo sintético")
+                   f"{PRIVACIDADES.get(priv, 'PÚBLICO')}, marcado como conteúdo sintético")
             r = self.api("POST", f"{UPLOAD}/videos", params={
                 "uploadType": "resumable", "part": "snippet,status"},
                 cab={"X-Upload-Content-Type": "video/mp4",
@@ -615,7 +610,7 @@ class Enviador:
                 self.p("  o YouTube ainda está processando; o link já vale")
                 break
             time.sleep(20)
-        ficou = st.get("privacyStatus")
+        ficou = self.ficou = st.get("privacyStatus") or ""
         if ficou:
             self.p("  situação no YouTube: "
                    f"{PRIVACIDADES.get(ficou, 'PÚBLICO')}")
@@ -624,6 +619,15 @@ class Enviador:
     def avisar(self, plano: dict) -> None:
         est, rot = plano["est"], plano["rot"]
         if est.get("avisado"):
+            return
+        if self.ficou == "public":      # já aprovado: não há o que conferir
+            canais = self.g._notify(
+                f"Vídeo no ar: {est['titulo'][:80]}",
+                f"{est['titulo']}\n\nhttps://youtu.be/{est['video_id']}\n"
+                f"Editar: {studio(est['video_id'])}")
+            self.p("  aviso enviado por: " + ", ".join(canais or ["ninguém"]))
+            est["avisado"] = True
+            gravar(plano)
             return
         linhas = [est["titulo"], "", f"Assistir: https://youtu.be/"
                   f"{est['video_id']}",
@@ -660,7 +664,8 @@ class Enviador:
     # ----------------------------- EXECUÇÃO ----------------------------
 
     def produzir(self, arq: Path, acao: str = "enviar",
-                 de_novo: bool = False, nova_capa: bool = False) -> bool:
+                 de_novo: bool = False, nova_capa: bool = False,
+                 publico: bool = False) -> bool:
         """acao: preparar ou enviar. Nunca levanta exceção."""
         try:
             self.p("-" * 60)
@@ -672,6 +677,8 @@ class Enviador:
             mudou = refeito(plano)
             if acao == "enviar" and mudou and not de_novo:
                 self.explicar_refeito(plano, arq)
+                self.falha = ("já existe uma versão deste vídeo no canal, e o "
+                              "arquivo mudou depois dela; veja o log.txt")
                 return False
             seg = video.segundos(plano["mp4"])
             # 1 s de tolerância: o vídeo arredonda para cima a duração do áudio
@@ -705,7 +712,7 @@ class Enviador:
                 self.p(f"  já enviado, e o arquivo é o mesmo: "
                        f"https://youtu.be/{enviado}")
             else:
-                self.enviar(plano)
+                self.enviar(plano, publico)
             # em Short, a thumbnail só pega depois do processamento
             if self.acompanhar(plano):
                 self.por_capa(plano)
@@ -715,23 +722,25 @@ class Enviador:
             self.avisar(plano)
             return True
         except Exception as e:      # noqa: BLE001 — não pode afetar o resto
-            self.g._log(f"ERRO no envio ao YouTube: {arq.stem}: "
-                        + (str(e) if isinstance(e, (ErroEnvio,
-                                                    video.ErroVideo))
-                           else f"{type(e).__name__}: {e}"))
+            self.falha = (str(e) if isinstance(e, (ErroEnvio,
+                                                   video.ErroVideo))
+                          else f"{type(e).__name__}: {e}")
+            self.g._log(f"ERRO no envio ao YouTube: {arq.stem}: {self.falha}")
             return False
 
 
 # ------------------------------- FUNÇÕES -------------------------------
 
-def enviar_novo(gerador, arq: Path) -> None:
-    """Chamado pelo video.py depois de montar um vídeo automático."""
-    cfg = configuracao()
-    e = Enviador(cfg, gerador)
-    if not (cfg["automatico"] and cfg["client_id"] and cfg["client_secret"]):
-        e.p("envio não é automático; para enviar: python envio.py enviar")
-        return
-    e.produzir(arq)
+def ler_estado(ficha: Path) -> dict:
+    """O --youtube.json, ou {} se ainda não há. Ilegível: para, porque
+    recomeçar poderia enviar o vídeo duas vezes."""
+    try:
+        return json.loads(ficha.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        raise ErroEnvio(f"{ficha.name} está ilegível; corrija ou apague, se "
+                        "o vídeo não foi enviado")
 
 
 def refeito(plano: dict) -> bool:
@@ -904,9 +913,9 @@ def main() -> int:
         if not arqs:
             e.p("Nenhum roteiro em roteiros/.")
             return 1
-        with roteiros.trava(roteiros.TRAVA_FILE) as livre:
+        with roteiros.trava(roteiros.PRODUCAO_FILE) as livre:
             if not livre:
-                e.p("O programa está gerando roteiros agora; tente depois.")
+                e.p("O programa está fazendo um vídeo agora; tente depois.")
                 return 1
             feitos = sum(e.produzir(x, args.acao,
                                     getattr(args, "de_novo", False),
