@@ -1,0 +1,23 @@
+{
+  "_comentario": "Segurança no desenvolvimento de software. A pasta se chama 'safesrc', mas o @ no X é @ralbuque.",
+  "usuario_x": "ralbuque",
+  "horarios": [8, 12, 17, 21],
+  "tamanho": "de 300 a 900 caracteres; mais só se a correção ou o contexto técnico exigirem",
+  "max_caracteres": 25000,
+  "link_no_post": true,
+  "categorias": [
+    "vulnerabilidade",
+    "supply-chain",
+    "pesquisa",
+    "ia-llm",
+    "ferramentas-padroes",
+    "incidente"
+  ],
+  "janela_tema_dias": 7,
+  "sinais_x": {
+    "ativo": false,
+    "tendencias_woeid": null,
+    "consultas": [],
+    "max_posts": 0
+  }
+}

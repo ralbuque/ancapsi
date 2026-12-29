@@ -358,6 +358,32 @@ REDES = {
     # "hashtags": ["#noticias", "#politica"],   # Instagram e TikTok, até 5
 }
 
+# --- Posts de texto no X, com a sua revisão (posts.py) ---
+# Contas, horários e linha editorial: pasta contas/. Nada sai sem você aprovar.
+# Passo a passo: README.md, "Posts no X e página de revisão".
+# Ver o que falta:       python posts.py conferir
+# Ligar cada conta:      python posts.py autorizar ancapsu   (uma vez por conta)
+# Escrever sem publicar: python posts.py simular ancapsu
+POSTS = {
+    "enabled": False,
+    "openai_key": "",           # charges do Palácio Assombrado
+    "x_bearer_token": "",       # opcional: assuntos em alta no X
+    # "x_client_id": "", "x_client_secret": "",   # vazio = o app de REDES
+    # "validade_horas": 72,     # sem aprovação até lá, é descartado
+    # "avisar": True,           # e-mail/Telegram a cada post novo
+}
+
+# --- Página de revisão (revisao.py) ---
+# Só abre com os quatro campos preenchidos. equipe e aud vêm do Cloudflare
+# Zero Trust; o e-mail é o único que pode aprovar.
+REVISAO = {
+    "endereco": "",             # "https://revisao.seudominio.com"
+    "email": "",
+    "equipe": "",               # nome da equipe (seunome.cloudflareaccess.com)
+    "aud": "",                  # Application Audience (AUD) Tag
+    # "porta": 8770,
+}
+
 # --- Avisos de erro (e-mail e/ou Telegram) ---
 # Toda linha "ERRO ..." do log vira um aviso (mesmo erro: 1 aviso a cada
 # cooldown_min). Também avisa se o Substack ficar >36 h sem artigo enquanto

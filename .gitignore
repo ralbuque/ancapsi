@@ -42,3 +42,8 @@ restarts.txt
 x_token.json
 x_token.part
 x_token.lock
+x_tokens/
+charges/
+posts.lock
+revisao.db
+revisao.db-journal

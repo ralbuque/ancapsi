@@ -1,0 +1,708 @@
+{
+"posts": [
+{
+"id": "f2e56c2bbd6c0a6d",
+"data": "2026-10-27T02:05:47+00:00",
+"categoria": "regime-militar",
+"tema_chave": "ai-2-1965-fim-dos-partidos",
+"titulo": "Ato 2 fecha partidos e veta eleição direta",
+"fonte_url": "https://memorialdademocracia.com.br/card/ato-2-fecha-partidos-e-veta-eleicao-direta"
+},
+{
+"id": "f977c283038e2014",
+"data": "2026-10-27T19:45:51+00:00",
+"categoria": "era-vargas",
+"tema_chave": "deposicao-vargas-1945",
+"titulo": "29 de outubro de 1945: o fim do Estado Novo",
+"fonte_url": "https://www.al.sp.gov.br/noticia/?id=279581"
+},
+{
+"id": "253da58da86fd96b",
+"data": "2026-10-28T12:03:05+00:00",
+"categoria": "nova-republica",
+"tema_chave": "pt-colegio-eleitoral-1985-tancredo",
+"titulo": "Vinte anos depois, PT quer reintegrar deputados que votaram em Tancredo (O Estado de S. Paulo, 15/01/2005, via Biblioteca do Senado)",
+"fonte_url": "https://www2.senado.leg.br/bdsf/bitstream/handle/id/314707/noticia.htm"
+},
+{
+"id": "e1e6bb5a69995f32",
+"data": "2026-10-28T19:31:54+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "contragolpe-lott-cafe-filho-carlos-luz-1955",
+"titulo": "Há 60 anos, crise fez Brasil ter 3 presidentes numa única semana — Senado Notícias",
+"fonte_url": "https://www12.senado.leg.br/noticias/materias/2015/11/06/ha-60-anos-crise-fez-brasil-ter-3-presidentes-numa-unica-semana"
+},
+{
+"id": "cda24cb7b5925cd5",
+"data": "2026-10-29T00:23:34+00:00",
+"categoria": "republica-velha",
+"tema_chave": "encilhamento-rui-barbosa-1890",
+"titulo": "Encilhamento (Atlas Histórico do Brasil, FGV)",
+"fonte_url": "https://atlas.fgv.br/verbetes/encilhamento"
+},
+{
+"id": "39436ec34dd30327",
+"data": "2026-10-29T17:08:31+00:00",
+"categoria": "imperio",
+"tema_chave": "revolta-do-vintem-1880",
+"titulo": "Revolta do Vintém: O Movimento Passe Livre do século 19",
+"fonte_url": "https://aventurasnahistoria.com.br/noticias/reportagem/historia-brasil-revolta-vintem-seculo-19.phtml"
+},
+{
+"id": "0e0ca5345fd5111a",
+"data": "2026-10-30T02:10:51+00:00",
+"categoria": "nova-republica",
+"tema_chave": "cruzado-ii-pos-eleicao-1986",
+"titulo": "PLANO CRUZADO (Atlas Histórico do Brasil, FGV / CPDOC)",
+"fonte_url": "https://atlas.fgv.br/verbete/6297"
+},
+{
+"id": "a4087e436d27cbab",
+"data": "2026-10-30T16:52:43+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "fechamento-cassinos-dutra-1946",
+"titulo": "Após 80 anos, o que aproxima (ou não) proibições de cassinos e bets? - Migalhas",
+"fonte_url": "https://www.migalhas.com.br/quentes/465286/apos-80-anos-o-que-aproxima-ou-nao-proibicoes-de-cassinos-e-bets"
+},
+{
+"id": "63741b5769de51b0",
+"data": "2026-10-30T23:59:03+00:00",
+"categoria": "regime-militar",
+"tema_chave": "lei-falcao-1976",
+"titulo": "Memorial da Democracia - Lei Falcão silencia a campanha eleitoral",
+"fonte_url": "https://memorialdademocracia.com.br/card/lei-falcao-silencia-a-campanha-eleitoral"
+},
+{
+"id": "832dae29d3140138",
+"data": "2026-10-31T16:05:57+00:00",
+"categoria": "republica-velha",
+"tema_chave": "lei-vacina-obrigatoria-1904",
+"titulo": "Revolta da Vacina",
+"fonte_url": "https://atlas.fgv.br/verbetes/revolta-da-vacina"
+},
+{
+"id": "11d0c55af39d1586",
+"data": "2026-10-31T23:17:09+00:00",
+"categoria": "imperio",
+"tema_chave": "voto-distrital-lei-dos-circulos-1855",
+"titulo": "Reforma eleitoral: Voto distrital foi adotado por 71 anos no Brasil",
+"fonte_url": "https://www.congressoemfoco.com.br/noticia/129688/reforma-eleitoral-voto-distrital-foi-adotado-por-71-anos-no-brasil"
+},
+{
+"id": "f8f41c08be959c13",
+"data": "2026-11-01T19:41:17+00:00",
+"categoria": "imperio",
+"tema_chave": "banimento-familia-imperial-5-mil-contos-1889",
+"titulo": "BANIMENTO DA FAMÍLIA IMPERIAL (CPDOC/FGV)",
+"fonte_url": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/BANIMENTO%20DA%20FAM%C3%8DLIA%20IMPERIAL.pdf"
+},
+{
+"id": "198ad576128fb6c3",
+"data": "2026-11-01T20:22:56+00:00",
+"categoria": "economia-historica",
+"tema_chave": "belindia-edmar-bacha-1974",
+"titulo": "Remédio para crise: voto consciente em outubro, receita criador da Belíndia (Edmar Bacha, IEPE/CdG)",
+"fonte_url": "https://iepecdg.com.br/artigos/remedio-para-crise-voto-consciente-em-outubro-receita-criador-da-belindia/"
+},
+{
+"id": "45041ea6c356c4e7",
+"data": "2026-11-01T23:31:41+00:00",
+"categoria": "era-vargas",
+"tema_chave": "posse-vargas-governo-provisorio-1930",
+"titulo": "Memorial da Democracia - A Revolução de 1930",
+"fonte_url": "https://memorialdademocracia.com.br/card/a-revolucao-de-30"
+},
+{
+"id": "16f47852edd7c9a2",
+"data": "2026-11-04T13:56:07+00:00",
+"categoria": "nova-republica",
+"tema_chave": "fusca-itamar-apos-elba-collor",
+"titulo": "Memória: Itamar Franco ressuscitou Fusca para facilitar acesso ao carro popular",
+"fonte_url": "https://www.vrum.com.br/noticias/memoria-itamar-franco-ressuscitou-fusca-para-facilitar-acesso-ao-carro-popular/"
+},
+{
+"id": "715f8c739ad82f62",
+"data": "2026-11-05T16:59:16+00:00",
+"categoria": "republica-velha",
+"tema_chave": "golpe-3-novembro-deodoro-1891",
+"titulo": "Governo Deodoro: características, período, realizações, renúncia e resumo",
+"fonte_url": "https://www.suapesquisa.com/historiadobrasil/governo_deodoro.htm"
+},
+{
+"id": "2ca218805115daa7",
+"data": "2026-11-05T16:58:41+00:00",
+"categoria": "economia-historica",
+"tema_chave": "cpmf-provisoria-1996-2007",
+"titulo": "IOF 'repõe' quase metade da extinta CPMF",
+"fonte_url": "https://crcpa.org.br/paginas/noticias/iof-repoe-quase-metade-da-extinta-cpmf"
+},
+{
+"id": "33e8fe0ffc3cc405",
+"data": "2026-11-07T03:52:08+00:00",
+"categoria": "imperio",
+"tema_chave": "baile-ilha-fiscal-1889",
+"titulo": "Baile da Ilha Fiscal",
+"fonte_url": "https://pt.wikipedia.org/wiki/Baile_da_Ilha_Fiscal"
+},
+{
+"id": "7475d8759d225f67",
+"data": "2026-11-07T03:53:09+00:00",
+"categoria": "era-vargas",
+"tema_chave": "plano-cohen-1937",
+"titulo": "Plano Cohen",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-tematico/plano-cohen"
+},
+{
+"id": "6618658f07d342d7",
+"data": "2026-11-07T03:50:49+00:00",
+"categoria": "nova-republica",
+"tema_chave": "urv-plano-real-1994",
+"titulo": "URV: moeda \"virtual\" do Plano Real completa 20 anos",
+"fonte_url": "https://www.terra.com.br/economia/urv-moeda-virtual-do-plano-real-completa-20-anos,443a255356654410VgnVCM4000009bcceb0aRCRD.html"
+},
+{
+"id": "53ba80284f5aeb47",
+"data": "2026-11-07T16:24:15+00:00",
+"categoria": "regime-militar",
+"tema_chave": "eleicao-1974-mdb-senado",
+"titulo": "Especial: Senado 74 – A eleição que abalou a ditadura",
+"fonte_url": "https://www12.senado.leg.br/noticias/materias/2014/11/14/especial-senado-74-2013-a-eleicao-que-abalou-a-ditadura"
+},
+{
+"id": "efd06a790d4c4f6c",
+"data": "2026-11-08T21:51:30+00:00",
+"categoria": "republica-velha",
+"tema_chave": "proclamacao-republica-povo-bestializado-1889",
+"titulo": "A semana na história - 12 a 18 de Novembro",
+"fonte_url": "https://fpabramo.org.br/focusbrasil/2021/11/14/a-semana-na-historia-12-a-18-de-novembro/"
+},
+{
+"id": "1418a21513945bc9",
+"data": "2026-11-08T16:08:58+00:00",
+"categoria": "nova-republica",
+"tema_chave": "silvio-santos-candidatura-barrada-1989",
+"titulo": "Silvio Santos tentou concorrer à Presidência da República em 1989",
+"fonte_url": "https://www.osul.com.br/silvio-santos-tentou-concorrer-a-presidencia-da-republica-em-1989/"
+},
+{
+"id": "2fc02233fb14be6b",
+"data": "2026-11-09T16:07:46+00:00",
+"categoria": "economia-historica",
+"tema_chave": "maua-emprestimo-negado-1875",
+"titulo": "Perfil - Barão de Mauá (IPEA, Desafios do Desenvolvimento)",
+"fonte_url": "https://www.ipea.gov.br/desafios/index.php?option=com_content&id=2567%3Acatid%3D28"
+},
+{
+"id": "52cfdfefda3d6184",
+"data": "2026-11-09T16:42:53+00:00",
+"categoria": "republica-velha",
+"tema_chave": "bandeira-provisoria-copia-eua-1889",
+"titulo": "Saiba mais sobre a bandeira brasileira - Portal da Câmara dos Deputados",
+"fonte_url": "https://www.camara.leg.br/noticias/91666-saiba-mais-sobre-a-bandeira-brasileira"
+},
+{
+"id": "65594c488de2733e",
+"data": "2026-11-10T22:40:22+00:00",
+"categoria": "imperio",
+"tema_chave": "noite-da-agonia-constituinte-1823",
+"titulo": "Abertura da Assembleia Constituinte de 1823: as polêmicas (MultiRio)",
+"fonte_url": "https://multi.rio/index.php/historia-do-brasil/brasil-monarquico/8898-abertura-da-constituinte-de-1823-as-pol%C3%AAmicas"
+},
+{
+"id": "debcb029bff8301f",
+"data": "2026-11-10T22:32:03+00:00",
+"categoria": "era-vargas",
+"tema_chave": "constituicao-polaca-plebiscito-1937",
+"titulo": "Constituição dos Estados Unidos do Brasil (1937)",
+"fonte_url": "https://ideg.com.br/constituicao-dos-estado-unidos-do-brasil-1937/"
+},
+{
+"id": "e3b69223f0a2a497",
+"data": "2026-11-11T01:52:55+00:00",
+"categoria": "regime-militar",
+"tema_chave": "frente-ampla-lacerda-jk-jango-1966",
+"titulo": "FRENTE AMPLA (CPDOC/FGV)",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-tematico/frente-ampla"
+},
+{
+"id": "1763b1e385f79183",
+"data": "2026-11-12T22:22:47+00:00",
+"categoria": "republica-velha",
+"tema_chave": "corta-jaca-rui-barbosa-1914",
+"titulo": "Escândalo político: o \"Corta-jaca\" no Catete",
+"fonte_url": "https://chiquinhagonzaga.com/wp/escandalo-politico-o-corta-jaca-no-catete/"
+},
+{
+"id": "791527c089969cf1",
+"data": "2026-11-12T22:13:45+00:00",
+"categoria": "imperio",
+"tema_chave": "banco-do-brasil-dom-joao-vi-1821",
+"titulo": "Criado há 170 anos, Banco do Brasil era privado e financiou a Guerra do Paraguai — Senado Notícias",
+"fonte_url": "https://www12.senado.leg.br/noticias/especiais/arquivo-s/criado-ha-170-anos-banco-do-brasil-era-privado-e-financiou-a-guerra-do-paraguai"
+},
+{
+"id": "7f96856a0a882085",
+"data": "2026-11-13T01:31:50+00:00",
+"categoria": "imperio",
+"tema_chave": "dotacao-dom-pedro-ii-sem-aumento",
+"titulo": "O testemunho de dom Pedro II, ou: que falta nos faz um estadista",
+"fonte_url": "https://www.gazetadopovo.com.br/vozes/paulo-cruz/dom-pedro-ii-estadista/"
+},
+{
+"id": "4632c8c9de9ca039",
+"data": "2026-11-13T22:45:05+00:00",
+"categoria": "imperio",
+"tema_chave": "pedro-iv-abdicacao-portugal-1826",
+"titulo": "D. Pedro IV - 2-Maio-1826 - D. Pedro abdica de coroa de Portugal em favor de sua filha D. Maria da Glória",
+"fonte_url": "https://dpedroiv.parquesdesintra.pt/cronologia/1826/maio/2/d--pedro-abdica-de-coroa-de-portugal-em-favor-de-s/83"
+},
+{
+"id": "37115a91f44d3fb4",
+"data": "2026-11-14T21:53:20+00:00",
+"categoria": "regime-militar",
+"tema_chave": "saldanha-medici-dario-1970",
+"titulo": "Os 100 anos de João Saldanha, o técnico que atormentou a ditadura militar",
+"fonte_url": "https://ihu.unisinos.br/espiritualidade/78-noticias/569257-os-100-anos-de-joao-saldanha-o-tecnico-que-atormentou-a-ditadura-militar"
+},
+{
+"id": "44d53ddde5daf5aa",
+"data": "2026-11-15T00:59:37+00:00",
+"categoria": "republica-velha",
+"tema_chave": "licenca-prudente-vitorino-1896",
+"titulo": "MORAIS, Prudente de",
+"fonte_url": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MORAIS,%20Prudente%20de.pdf"
+},
+{
+"id": "326f7cf251b52167",
+"data": "2026-11-15T15:37:00+00:00",
+"categoria": "regime-militar",
+"tema_chave": "reforma-partidaria-1979-mdb-pmdb",
+"titulo": "PARTIDOS POLITICOS (EXTINCAO) - CPDOC/FGV",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-tematico/partidos-politicos-extincao"
+},
+{
+"id": "cf1131c675b6d364",
+"data": "2026-11-16T00:24:48+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "jk-rompe-fmi-1959",
+"titulo": "Projeto Memória - Juscelino Kubitschek: Rompimento com o FMI",
+"fonte_url": "https://www.projetomemoria.art.br/JK/verbetes/fmi.html"
+},
+{
+"id": "3b8f9b93a78d5465",
+"data": "2026-11-16T16:58:58+00:00",
+"categoria": "nova-republica",
+"tema_chave": "domingo-negro-collor-1992",
+"titulo": "CARAS PINTADAS (CPDOC/FGV)",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-tematico/caras-pintadas"
+},
+{
+"id": "b909152c3f735c6e",
+"data": "2026-11-17T00:46:37+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "decretos-bilhetinhos-janio-1961",
+"titulo": "Jânio, 65 anos depois",
+"fonte_url": "https://www.metro1.com.br/artigos/629,janio-65-anos-depois"
+},
+{
+"id": "f1e143cc93f9013f",
+"data": "2026-11-18T00:55:23+00:00",
+"categoria": "republica-velha",
+"tema_chave": "floriano-interino-sem-eleicao-1891",
+"titulo": "Governo de Floriano Peixoto (1891-1894) - InfoEscola",
+"fonte_url": "https://www.infoescola.com/historia/governo-de-floriano-peixoto/"
+},
+{
+"id": "2b50a5c14e0523e0",
+"data": "2026-11-18T23:37:05+00:00",
+"categoria": "regime-militar",
+"tema_chave": "cofre-adhemar-de-barros-1969",
+"titulo": "A verdadeira história do cofre do Dr. Rui",
+"fonte_url": "https://revista.istoe.com.br/32795_averdadeirahistoriadocofredodrrui"
+},
+{
+"id": "50f07d8e79dfd54e",
+"data": "2026-11-19T13:57:22+00:00",
+"categoria": "era-vargas",
+"tema_chave": "jornada-8h-vargas-1932",
+"titulo": "Jornada de trabalho de 8 horas na indústria completa 75 anos — Senado Notícias",
+"fonte_url": "https://www12.senado.leg.br/noticias/materias/2007/05/03/jornada-de-trabalho-de-8-horas-na-industria-completa-75-anos"
+},
+{
+"id": "dd6ce2452181c014",
+"data": "2026-11-20T01:46:04+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "cassacao-deputados-pcb-jorge-amado-1948",
+"titulo": "Câmara anula cassação de mandatos de deputados do PCdoB ocorrida em 1948",
+"fonte_url": "https://memoria.ebc.com.br/agenciabrasil//noticia/2013-03-20/camara-anula-cassacao-de-mandatos-de-deputados-do-pcdob-ocorrida-em-1948"
+},
+{
+"id": "a4c00d3ee111830f",
+"data": "2026-11-21T04:02:19+00:00",
+"categoria": "nova-republica",
+"tema_chave": "segunda-bala-plano-collor-2-1991",
+"titulo": "Collor engatilha sua 'segunda bala'",
+"fonte_url": "https://memorialdademocracia.com.br/card/collor-engatilha-sua-segunda-bala"
+},
+{
+"id": "aa08e0a97886b577",
+"data": "2026-11-21T16:25:16+00:00",
+"categoria": "imperio",
+"tema_chave": "questao-militar-deodoro-1886",
+"titulo": "Questão Militar",
+"fonte_url": "https://pt.wikipedia.org/wiki/Quest%C3%A3o_Militar"
+},
+{
+"id": "aa84e6089f7fac84",
+"data": "2026-11-22T23:57:01+00:00",
+"categoria": "republica-velha",
+"tema_chave": "convenio-taubate-1906",
+"titulo": "CONVÊNIO DE TAUBATÉ (CPDOC/FGV)",
+"fonte_url": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/CONV%C3%8ANIO%20DE%20TAUBAT%C3%89.pdf"
+},
+{
+"id": "b689c507fbbb6734",
+"data": "2026-11-23T14:04:46+00:00",
+"categoria": "nova-republica",
+"tema_chave": "unitron-mac-512-reserva-informatica-1985",
+"titulo": "Unitron Mac 512",
+"fonte_url": "https://pt.wikipedia.org/wiki/Unitron_Mac_512"
+},
+{
+"id": "874725821d6004fd",
+"data": "2026-11-24T23:05:55+00:00",
+"categoria": "era-vargas",
+"tema_chave": "revolta-comunista-natal-1935",
+"titulo": "REVOLTA COMUNISTA DE 1935",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-tematico/revolta-comunista-de-1935"
+},
+{
+"id": "c50ba06467c894ce",
+"data": "2026-11-25T23:05:14+00:00",
+"categoria": "republica-velha",
+"tema_chave": "aperte-o-botao-chiquinha-floriano-1893",
+"titulo": "Chiquinha Gonzaga (Enciclopédia Itaú Cultural)",
+"fonte_url": "https://enciclopedia.itaucultural.org.br/pessoas/6278-chiquinha-gonzaga"
+},
+{
+"id": "2f69e7ad1fffe698",
+"data": "2026-11-26T11:25:47+00:00",
+"categoria": "nova-republica",
+"tema_chave": "lei-sarney-lei-rouanet-collor-1991",
+"titulo": "Lei Sarney foi pioneira no incentivo à cultura",
+"fonte_url": "https://www12.senado.leg.br/noticias/materias/2011/12/20/lei-sarney-foi-pioneira-no-incentivo-a-cultura"
+},
+{
+"id": "98d6bf12e5379d2c",
+"data": "2026-11-26T21:20:40+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "guerra-da-lagosta-1963",
+"titulo": "Guerra da Lagosta",
+"fonte_url": "https://pt.wikipedia.org/wiki/Guerra_da_Lagosta"
+},
+{
+"id": "2e3e45a5161c740c",
+"data": "2026-11-27T18:48:38+00:00",
+"categoria": "nova-republica",
+"tema_chave": "levy-bradesco-fazenda-dilma-2014",
+"titulo": "Joaquim Levy assume a Fazenda e Nelson Barbosa vai para o Planejamento",
+"fonte_url": "https://agenciabrasil.ebc.com.br/politica/noticia/2014-11/joaquim-levy-assume-fazenda-e-nelson-barbosa-o-planejamento"
+},
+{
+"id": "dfaac45810cceae9",
+"data": "2026-11-28T19:32:00+00:00",
+"categoria": "imperio",
+"tema_chave": "coroacao-pedro-i-imperador-constitucional-1822",
+"titulo": "Há 200 anos, Dom Pedro I era coroado Imperador do Brasil",
+"fonte_url": "https://aventurasnahistoria.com.br/noticias/almanaque/curiosidades-sobre-a-coroacao-de-dom-pedro-i.phtml"
+},
+{
+"id": "864980cb0a1c6dd5",
+"data": "2026-11-29T17:33:52+00:00",
+"categoria": "republica-velha",
+"tema_chave": "deposicao-washington-luis-1930",
+"titulo": "LUÍS, Washington (Dicionário Histórico-Biográfico, CPDOC/FGV)",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-biografico/washington-luis-pereira-de-sousa"
+},
+{
+"id": "51d007282a5fec32",
+"data": "2026-11-29T17:32:50+00:00",
+"categoria": "regime-militar",
+"tema_chave": "novembrada-placa-floriano-1979",
+"titulo": "Novembrada: o dia em que Florianópolis enfrentou a ditadura",
+"fonte_url": "https://www.politize.com.br/novembrada/"
+},
+{
+"id": "6a82783e7c41854a",
+"data": "2026-11-30T14:39:22+00:00",
+"categoria": "regime-militar",
+"tema_chave": "ai-1-revolucao-se-legitima-por-si-1964",
+"titulo": "Ato Institucional nº 1, de 9 de abril de 1964",
+"fonte_url": "https://www.jusbrasil.com.br/legislacao/126782/ato-institucional-1-64"
+},
+{
+"id": "f3091614fa6bcb26",
+"data": "2026-11-30T20:19:47+00:00",
+"categoria": "era-vargas",
+"tema_chave": "decreto-37-dissolve-partidos-integralistas-1937",
+"titulo": "Ação Integralista Brasileira (FGV, material didático de História)",
+"fonte_url": "https://ead4.fgv.br/producao/enem/Historia1/Aula6/artigos/A%C3%A7%C3%A3o%20Integralista%20brasileira.pdf"
+},
+{
+"id": "d10a122149a42451",
+"data": "2026-12-03T15:48:24+00:00",
+"categoria": "imperio",
+"tema_chave": "manifesto-republicano-1870",
+"titulo": "CLUBE REPUBLICANO: Grupo criado no Rio de Janeiro logo após a Guerra do Paraguai (CPDOC/FGV)",
+"fonte_url": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/CLUBE%20REPUBLICANO.pdf"
+},
+{
+"id": "51439e258539dff9",
+"data": "2026-12-04T00:47:22+00:00",
+"categoria": "era-vargas",
+"tema_chave": "ele-disse-vargas-dutra-1945",
+"titulo": "Contra brigadeiro, PSD lança general",
+"fonte_url": "https://memorialdademocracia.com.br/card/um-general-contra-um-brigadeiro"
+},
+{
+"id": "6887faf1d2dc063a",
+"data": "2026-12-04T21:14:11+00:00",
+"categoria": "economia-historica",
+"tema_chave": "plano-trienal-celso-furtado-1962",
+"titulo": "Pacote econômico de Jango não decola",
+"fonte_url": "https://memorialdademocracia.com.br/card/um-projeto-destinado-ao-fracasso"
+},
+{
+"id": "0b9ce6397de1bb00",
+"data": "2026-12-07T01:54:23+00:00",
+"categoria": "imperio",
+"tema_chave": "luzia-saquarema-holanda-cavalcanti-1844",
+"titulo": "Saquarema ou Luzia (UFRGS)",
+"fonte_url": "https://www.ufrgs.br/fce/saquarema-ou-luzia/"
+},
+{
+"id": "02147d9182b49301",
+"data": "2026-12-07T21:12:38+00:00",
+"categoria": "nova-republica",
+"tema_chave": "stf-absolve-collor-1994",
+"titulo": "Conheça alguns julgamentos históricos que marcaram os últimos 50 anos do STF",
+"fonte_url": "https://noticias.stf.jus.br/postsnoticias/conheca-alguns-julgamentos-historicos-que-marcaram-os-ultimos-50-anos-do-stf/"
+},
+{
+"id": "5e8484cdc9475e56",
+"data": "2026-12-14T03:53:05+00:00",
+"categoria": "republica-velha",
+"tema_chave": "jogo-do-bicho-barao-drummond-1892",
+"titulo": "Série \"O Rio de Janeiro desaparecido\" XXVIII – O Jardim Zoológico de Vila Isabel, o primeiro do Brasil, origem do Jogo do Bicho",
+"fonte_url": "https://brasilianafotografica.bn.gov.br/?p=34903"
+},
+{
+"id": "fca57bbcd7ce7469",
+"data": "2026-12-08T22:20:01+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "aragarcas-veloso-reincidente-anistia-1959",
+"titulo": "Revolta militar na Amazônia tentou derrubar JK no 1º mês de governo",
+"fonte_url": "https://www12.senado.leg.br/noticias/especiais/arquivo-s/revolta-militar-na-amazonia-tentou-derrubar-jk-no-1o-mes-de-governo"
+},
+{
+"id": "b5db1b7e9102fb8d",
+"data": "2026-12-14T03:52:02+00:00",
+"categoria": "imperio",
+"tema_chave": "guerra-cisplatina-uruguai-1825",
+"titulo": "Guerra da Cisplatina",
+"fonte_url": "https://pt.wikipedia.org/wiki/Guerra_da_Cisplatina"
+},
+{
+"id": "35f67d3204413bad",
+"data": "2026-12-14T03:47:22+00:00",
+"categoria": "regime-militar",
+"tema_chave": "pedro-aleixo-voto-contra-ai5-junta-1969",
+"titulo": "ALEIXO, Pedro (Dicionário Histórico-Biográfico, CPDOC/FGV)",
+"fonte_url": "https://www18.fgv.br/cpdoc/acervo/dicionarios/verbete-biografico/aleixo-pedro"
+},
+{
+"id": "2bf4af49095ddd5b",
+"data": "2026-12-14T20:49:34+00:00",
+"categoria": "nova-republica",
+"tema_chave": "dilma-saudacao-mandioca-2015",
+"titulo": "Dilma saúda a mandioca e fala em 'mulheres sapiens' em jogos indígenas",
+"fonte_url": "https://www.gazetadopovo.com.br/vida-publica/dilma-sauda-a-mandioca-e-fala-em-mulheres-sapiens-em-jogos-indigenas-1hhqerwmaoh6nnof10quuse3u/"
+},
+{
+"id": "9d11cb7dba917950",
+"data": "2026-12-15T02:24:18+00:00",
+"categoria": "regime-militar",
+"tema_chave": "figueiredo-cheiro-de-cavalo-1978",
+"titulo": "Prefiro cheiro de cavalo",
+"fonte_url": "https://www.abi.org.br/prefiro-cheiro-de-cavalo/"
+},
+{
+"id": "b2a45f945799c3e0",
+"data": "2026-12-16T11:49:31+00:00",
+"categoria": "republica-velha",
+"tema_chave": "grande-naturalizacao-decreto-58a-1889",
+"titulo": "DECRETO Nº 58-A, DE 14 DE DEZEMBRO DE 1889",
+"fonte_url": "https://www2.camara.leg.br/legin/fed/decret/1824-1899/decreto-58-a-14-dezembro-1889-516792-publicacaooriginal-1-pe.html"
+},
+{
+"id": "4933abbe9a7b24b1",
+"data": "2026-12-17T01:33:11+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "13-salario-jango-1962-parcelamento-1965",
+"titulo": "13º vence previsão negativa e chega aos 50 anos",
+"fonte_url": "https://www12.senado.leg.br/noticias/especiais/especial-cidadania/13o-vence-previsao-negativa-e-chega-aos-50-anos"
+},
+{
+"id": "ffe8c674f225aff1",
+"data": "2026-12-18T00:08:03+00:00",
+"categoria": "nova-republica",
+"tema_chave": "primeira-eleicao-direta-1989-22-candidatos",
+"titulo": "Finalmente, eleições diretas para presidente (Vinte e dois candidatos concorrem à primeira eleição presidencial direta em 29 anos)",
+"fonte_url": "https://memorialdademocracia.com.br/card/finalmente-eleicoes-diretas-para-presidente"
+},
+{
+"id": "f5081c76814e4c44",
+"data": "2026-12-18T00:04:00+00:00",
+"categoria": "regime-militar",
+"tema_chave": "pacote-de-abril-senador-bionico-1977",
+"titulo": "A Redemocratização em Dez Atos — Senado Notícias",
+"fonte_url": "https://www12.senado.leg.br/noticias/infomaterias/2025/03/a-redemocratizacao-em-dez-atos"
+},
+{
+"id": "b6d75bdddf00de6e",
+"data": "2026-12-18T16:44:16+00:00",
+"categoria": "nova-republica",
+"tema_chave": "anoes-do-orcamento-joao-alves-loteria-1993",
+"titulo": "Especial das CPIs - CPI do Orçamento - Rádio Câmara",
+"fonte_url": "https://www.camara.leg.br/radio/programas/258256-especial-das-cpis-cpi-do-orcamento-07-09/"
+},
+{
+"id": "cee1fd639a5fc26a",
+"data": "2026-12-20T00:52:32+00:00",
+"categoria": "republica-velha",
+"tema_chave": "faixa-presidencial-hermes-1910",
+"titulo": "Conheça a história da cobiçada faixa presidencial",
+"fonte_url": "https://diarionline.com.br/?id=24131&s=noticia"
+},
+{
+"id": "a18a6ad3f5dd9df6",
+"data": "2026-12-19T14:43:03+00:00",
+"categoria": "nova-republica",
+"tema_chave": "renuncia-collor-extemporanea-1992",
+"titulo": "Collor é afastado da Presidência — Presidente tenta renunciar, mas Senado o condena à perda do mandato",
+"fonte_url": "https://memorialdademocracia.com.br/card/collor-e-afastado-da-presidencia"
+},
+{
+"id": "99407b7ab0fe4f24",
+"data": "2026-12-22T20:09:58+00:00",
+"categoria": "republica-velha",
+"tema_chave": "comissao-militar-decreto-85a-1889",
+"titulo": "DECRETO Nº 85-A, DE 23 DE DEZEMBRO DE 1889 (Portal da Câmara dos Deputados)",
+"fonte_url": "https://www2.camara.leg.br/legin/fed/decret/1824-1899/decreto-85-a-23-dezembro-1889-543749-norma-pe.html"
+},
+{
+"id": "10451d210b3c2c4f",
+"data": "2026-12-22T22:09:37+00:00",
+"categoria": "era-vargas",
+"tema_chave": "vovo-indio-contra-papai-noel-1932",
+"titulo": "Vovô Índio (Wikipédia)",
+"fonte_url": "https://pt.wikipedia.org/wiki/Vov%C3%B4_%C3%8Dndio"
+},
+{
+"id": "a82534ee2c9471d6",
+"data": "2026-12-23T01:48:59+00:00",
+"categoria": "regime-militar",
+"tema_chave": "lei-do-divorcio-1977",
+"titulo": "O Novo Divórcio no Brasil",
+"fonte_url": "https://www.mpam.mp.br/artigos-novo/civel-familiaesucessoes/o-novo-divorcio-no-brasil"
+},
+{
+"id": "976f044ef8680b1f",
+"data": "2026-12-23T22:01:26+00:00",
+"categoria": "economia-historica",
+"tema_chave": "inflacao-dezembro-1989-ceia",
+"titulo": "A SUPERINFLAÇÃO BRASILEIRA EM 1989: NOTAS E COMENTÁRIOS (Gentil Corazza)",
+"fonte_url": "https://revistas.planejamento.rs.gov.br/index.php/indicadores/article/download/186/334"
+},
+{
+"id": "28a15190e263f310",
+"data": "2026-12-24T16:52:50+00:00",
+"categoria": "nova-republica",
+"tema_chave": "indulto-natal-itamar-outubro-1992",
+"titulo": "DECRETO Nº 668, DE 16 DE OUTUBRO DE 1992 (Portal da Câmara dos Deputados)",
+"fonte_url": "https://www2.camara.leg.br/legin/fed/decret/1992/decreto-668-16-outubro-1992-449001-norma-pe.html"
+},
+{
+"id": "cf10566ea4c9ad84",
+"data": "2026-12-28T21:31:26+00:00",
+"categoria": "nova-republica",
+"tema_chave": "rohter-visto-cassado-2004",
+"titulo": "BRAZIL TO EXPEL NEW YORK TIMES CORRESPONDENT",
+"fonte_url": "https://cpj.org/2004/05/brazil-to-expel-new-york-times-correspondent/"
+},
+{
+"id": "4692eeba6f89b6fb",
+"data": "2026-12-28T21:33:15+00:00",
+"categoria": "nova-republica",
+"tema_chave": "poco-cachimbo-collor-pa-de-cal-1990",
+"titulo": "Militares querem a bomba atômica (Memorial da Democracia)",
+"fonte_url": "https://www.memorialdademocracia.com.br/card/militares-querem-a-bomba-atomica"
+},
+{
+"id": "1f42eb4dcc9d5c02",
+"data": "2026-12-26T23:06:41+00:00",
+"categoria": "populismo-1946-1964",
+"tema_chave": "condecoracao-che-guevara-janio-1961",
+"titulo": "Governo Jânio Quadros (Wikipédia) / Um revolucionário em terras brasileiras (Migalhas)",
+"fonte_url": "https://pt.wikipedia.org/wiki/Governo_J%C3%A2nio_Quadros"
+},
+{
+"id": "0bea1fabbd2430eb",
+"data": "2026-12-28T21:28:16+00:00",
+"categoria": "era-vargas",
+"tema_chave": "criacao-dip-1939",
+"titulo": "Fatos Históricos Incríveis Em 27 De Dezembro",
+"fonte_url": "https://historiaemdia.com.br/fatos-historicos-incriveis-em-27-12/"
+},
+{
+"id": "bc7ef51d2eded6e4",
+"data": "2026-12-28T18:15:54+00:00",
+"categoria": "imperio",
+"tema_chave": "dia-do-fico-1822",
+"titulo": "Dia do Fico: 9 de janeiro de 1822",
+"fonte_url": "https://www.todamateria.com.br/dia-do-fico/"
+}
+],
+"edicoes": [
+{
+"data": "2026-10-28",
+"antes": "1955: Café Filho se afasta com um \"ligeiro distúrbio cardiovascular\". O substituto dura três dias e foge de navio. Café melhora, quer voltar ao Catete e encontra a casa cercada de blindados.\n\nPrimeiro atestado médico auditado por blindados.",
+"depois": "Em 1955 Brasil teve 3 presidentes em uma semana: Café Filho se afasta com um \"ligeiro distúrbio cardiovascular\". O substituto, Carlos Luz, dura três dias. Café melhora, volta ao Catete e encontra os blindados do General Lott. Primeiro atestado médico auditado por blindados."
+},
+{
+"data": "2026-10-30",
+"antes": "1986: o governo segurou o congelamento de preços até a eleição de 15/11. O PMDB levou 22 dos 23 governadores. Seis dias depois veio o Cruzado II e os preços foram liberados. Plano com prazo de validade honesto: venceu logo depois da urna.",
+"depois": "Estelionato eleitoral não é novidade. Em 1986 o governo Sarney segurou o congelamento de preços até a eleição de 15/11. O PMDB levou 22 dos 23 governadores. Seis dias depois veio o Cruzado II e os preços foram liberados."
+},
+{
+"data": "2026-10-31",
+"antes": "31/10/1904: Congresso aprova a vacina obrigatória. A regulamentação exigia comprovante pra emprego, escola, viagem, hospedagem e casamento. Dia 10/11 o Rio se revoltou; dia 16, a obrigatoriedade caiu. Atualização compulsória desinstalada em 16 dias.",
+"depois": "31/10/1904: Congresso aprova a vacina obrigatória. A regulamentação exigia comprovante pra emprego, escola, viagem, hospedagem e casamento. Dia 10/11 o Rio se revoltou; dia 16, a obrigatoriedade caiu. Sim, os \"antivaxxers\" venceram a revolta da vacina."
+},
+{
+"data": "2026-11-01",
+"antes": "1974: Edmar Bacha inventa a Belíndia, país com leis e impostos da Bélgica e realidade social da Índia. Era uma fábula contra a política econômica da ditadura. Meio século depois, o contribuinte ainda recebe a sequência todo mês. Chama-se boleto.",
+"depois": "Em 1974, Edmar Bacha inventa a Belíndia, país com leis e impostos da Bélgica e realidade social da Índia. Era uma fábula contra a política econômica do país então. Triste constatar que nada mudou. Alguém acha que vai mudar um dia?"
+},
+{
+"data": "2026-11-12",
+"antes": "1808: Dom João cria o Banco do Brasil. 1821: volta pra Lisboa levando boa parte dos recursos do banco. 1829: liquidação.\n\nO fundador foi também o primeiro a pedir portabilidade. Da conta inteira, na mala, sem avisar o gerente.",
+"depois": "1808: Dom João cria o Banco do Brasil. 1821: volta pra Lisboa levando boa parte dos recursos do banco. 1829: quebrou.\n\nA história do Banco do Brasil é de quebrar por governos incompetentes."
+},
+{
+"data": "2026-12-07",
+"antes": "1842: liberais pegam em armas contra os conservadores. 1844: o imperador chama os liberais pra governar. Frase atribuída ao senador Holanda Cavalcanti: nada se parece mais com um saquarema do que um luzia no poder.",
+"depois": "1842: liberais (luzias) pegam em armas contra os conservadores (saquaremas). 1844: o imperador chama os liberais pra governar. Frase atribuída ao senador Holanda Cavalcanti: nada se parece mais com um saquarema do que um luzia no poder."
+}
+]
+}
