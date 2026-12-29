@@ -362,7 +362,7 @@ repetir, e as edições dele). NASCE DESLIGADO.
 existe modo automático, de propósito: conteúdo político por IA sem revisão traz
 risco de desinformação e de suspensão das contas. O horário é só o de gerar
 (tolerância de 4 h, 3 tentativas): aprovou, publica na hora,
-com um toque só e sem pergunta (pedido dele, 29/12/2026); sem decisão em 72 h,
+com um toque só e sem pergunta, como o reprovar (pedido dele, 29/12/2026); sem decisão em 72 h,
 descarta (pedido dele). Regras que não devem afrouxar: fato só com fonte lida
 (`fonte_url`), que aparece na revisão; nada de respostas, seguir ou curtir
 automáticos; as contas não se citam; charge sempre desenho, com o carimbo de IA.
@@ -389,7 +389,10 @@ Página em ancapsuper.com, sem subdomínio (escolha dele): o servidor atende só
 internet com código por e-mail. `Porteiro` confere de novo assinatura, `aud`,
 emissor, validade e e-mail em todo pedido: não criar atalho sem isso. POST exige
 `Origin` e `X-Revisao`. Na página, tudo entra como texto (`el()`), nunca HTML,
-porque os títulos vêm da internet. Sem a página, nada é gerado.
+porque os títulos vêm da internet. Sem a página, nada é gerado. Sem
+segunda pergunta, a lista não pode mudar de lugar sob o dedo: clique duplo chegou a
+aprovar o post de baixo no teste. `botao()` ignora clique duplo e toque até 0,6 s
+depois de redesenhar, e os botões ficam no lugar até a resposta.
 
 ## Autenticações (tudo no config.py, fora do Git)
 
