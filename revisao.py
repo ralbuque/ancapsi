@@ -20,7 +20,7 @@ import fila
 PAGINA = Path(__file__).resolve().parent / "revisao.html"
 MAX_CORPO = 300_000
 PADROES = {
-    "endereco": "",             # https://revisao.seudominio.com
+    "endereco": "",             # https://ancapsuper.com
     "email": "",                # o único que pode aprovar
     "equipe": "",               # nome da equipe no Cloudflare Zero Trust
     "aud": "",                  # Application Audience (AUD) Tag

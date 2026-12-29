@@ -377,7 +377,7 @@ POSTS = {
 # Só abre com os quatro campos preenchidos. equipe e aud vêm do Cloudflare
 # Zero Trust; o e-mail é o único que pode aprovar.
 REVISAO = {
-    "endereco": "",             # "https://revisao.seudominio.com"
+    "endereco": "",             # "https://ancapsuper.com", sem www
     "email": "",
     "equipe": "",               # nome da equipe (seunome.cloudflareaccess.com)
     "aud": "",                  # Application Audience (AUD) Tag
