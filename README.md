@@ -169,12 +169,11 @@ Preparar, uma vez só, no servidor:
 1. Instale o que falta: `python -m pip install "pyjwt[crypto]" pillow`.
 2. Copie os blocos `POSTS` e `REVISAO` do `config.example.py` para o `config.py`. Em `POSTS`, `openai_key` é para as charges e `x_bearer_token`, opcional, para os assuntos em alta. O app do X é o mesmo do bloco `REDES`.
 3. Ligue cada conta: `python posts.py autorizar ancapsu`, com o navegador aberto no X **na conta certa**. Repita com `mundoemrevo`, `palacioassombra` e `safesrc` (esta é a @ralbuque). Autorização da conta errada é recusada.
-4. Ponha a página na internet, em [one.dash.cloudflare.com](https://one.dash.cloudflare.com). O domínio precisa estar ativo na sua conta da Cloudflare.
-   1. Em **Get Started**, **Set up secure access to private apps from any browser**, escolha **Connect a private web application**.
-   2. Endereço `127.0.0.1`, protocolo HTTP, porta 8770. Escolha o domínio e o subdomínio `revisao`.
-   3. Na política de acesso, ponha só o seu e-mail.
-   4. Crie o túnel, escolha Windows e rode os comandos que aparecerem no servidor, em um Prompt de Comando aberto como administrador.
-5. Preencha o bloco `REVISAO`: o endereço; o seu e-mail; `aud`, que fica em **Zero Trust > Access controls > Applications**, no **Edit** da aplicação, em **Additional settings**; e `equipe`, que é o começo do endereço `NOME.cloudflareaccess.com` que aparece na tela de login.
+4. Ponha a página na internet, em [dash.cloudflare.com](https://dash.cloudflare.com). O domínio precisa estar ativo na sua conta da Cloudflare. O endereço é o domínio puro (`ancapsuper.com`); se já houver um site nele, a página de revisão toma o lugar.
+   1. Túnel: em **Networking > Tunnels**, **Create Tunnel**, escolha Windows e rode os comandos que aparecerem no servidor, em um Prompt de Comando aberto como administrador.
+   2. Login, antes de publicar: em **Zero Trust > Access controls > Applications**, **Create new application**, **Self-hosted and private**, **Add public hostname**. Escolha o domínio e deixe subdomínio e caminho vazios. Na política de acesso, ponha só o seu e-mail.
+   3. Endereço: volte ao túnel, **Add route**, **Published application**. Subdomínio vazio, o mesmo domínio, e em **Service URL** ponha `http://127.0.0.1:8770`. Se ele reclamar que o registro já existe, apague em **DNS** o registro A, AAAA ou CNAME do domínio puro, só depois de confirmar que nenhum site o usa. Não mexa nos registros MX e TXT, que são do e-mail.
+5. Preencha o bloco `REVISAO`: o endereço, `"https://ancapsuper.com"`; o seu e-mail; `aud`, que fica em **Zero Trust > Access controls > Applications**, no **Edit** da aplicação, em **Additional settings**; e `equipe`, que é o começo do endereço `NOME.cloudflareaccess.com` que aparece na tela de login.
 6. Rode `python posts.py conferir`. Se estiver tudo certo, mude `POSTS["enabled"]` para `True` e reinicie o programa. O log mostra `[posts] LIGADO`.
 
 Uso:

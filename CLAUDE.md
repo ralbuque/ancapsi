@@ -380,7 +380,8 @@ publicado começa com `DUVIDA`: o texto fica travado e "Tentar de novo" procura 
 conta antes. Post longo volta da API cortado em `text`; o inteiro vem em
 `note_tweet`. `made_with_ai` é só para mídia (documentação do X).
 
-Página: o servidor atende só em 127.0.0.1; Cloudflare Tunnel + Access põem na
+Página em ancapsuper.com, sem subdomínio (escolha dele): o servidor atende só em
+127.0.0.1; Cloudflare Tunnel + Access põem na
 internet com código por e-mail. `Porteiro` confere de novo assinatura, `aud`,
 emissor, validade e e-mail em todo pedido: não criar atalho sem isso. POST exige
 `Origin` e `X-Revisao`. Na página, tudo entra como texto (`el()`), nunca HTML,
