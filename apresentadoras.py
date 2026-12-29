@@ -16,7 +16,8 @@ FRIDA = "frida"         # marca no roteiro e nome da voz, nos arquivos
 PETER = "peter"
 
 COMUM = {
-    "enabled": False,       # True: assume os "horarios" abaixo
+    # estes dois só até a tabela de horários da página ser salva (agenda.py)
+    "enabled": False,
     "horarios": [],         # horário que também é da Sibila passa a ser dele(a)
     "voice_id": "",         # voz no ElevenLabs
     "ajustes": {},          # ajuste fino da voz, como em NARRACAO["vozes"]
@@ -130,13 +131,9 @@ def nome_curto(rot: dict) -> str:
     return (de_quem(rot) or "sibila").capitalize()
 
 
-def horarios(quem: str) -> tuple:
-    """(horários no ar, o que falta para entrar no ar)."""
+def falta(quem: str) -> str:
+    """O que falta no config.py para esta pessoa fazer vídeos; "" se nada."""
     b = bloco(quem)
-    if not b["enabled"]:
-        return [], ""
-    falta = [k for k in ("voice_id", "avatar_id", "horarios") if not b[k]]
-    if falta:
-        return [], "falta " + ", ".join(f'{quem.upper()}["{k}"]'
-                                        for k in falta)
-    return list(b["horarios"]), ""
+    falta = [k for k in ("voice_id", "avatar_id") if not b[k]]
+    return "falta " + ", ".join(f'{quem.upper()}["{k}"]'
+                                for k in falta) if falta else ""

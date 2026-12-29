@@ -3590,8 +3590,8 @@ def main() -> None:
     try:
         g = _gerador_roteiros()
         log("[roteiros] " + (
-            f"LIGADO: {len(g.horarios)} por dia, prontos às "
-            f"{', '.join(g.horarios)} (agora são {g.agora():%H:%M}), "
+            f"LIGADO: {len(g.vagas)} por dia: "
+            f"{', '.join(g.vagas)} (agora são {g.agora():%H:%M}), "
             f"até {g.cfg['max_palavras']} palavras"
             if g else "desligado"))
         for aviso in g.avisos if g else []:

@@ -69,6 +69,15 @@ dd ul { margin:0; padding-left:20px; } dd li { margin-bottom:4px; }
 .imagem input { width:20px; height:20px; }
 dl { margin:16px 0 0; } dt { font-size:13px; color:var(--fraco); }
 dd { margin:0 0 12px; overflow-wrap:anywhere; } a { color:var(--marca); }
+.horas { display:flex; flex-wrap:wrap; gap:8px; }
+.hora { display:flex; border:1px solid var(--linha); border-radius:8px;
+  background:var(--fundo); }
+.hora input { font:inherit; color:inherit; background:none; border:0;
+  min-height:42px; padding:0 0 0 10px; }
+.hora button { border:0; background:none; min-height:42px; padding:0 14px; }
+.vezes { white-space:nowrap; }
+.barra { position:sticky; bottom:0; display:flex; gap:8px; padding:12px 0;
+  background:var(--fundo); align-items:center; flex-wrap:wrap; }
 #recado { position:fixed; left:50%; bottom:20px; transform:translateX(-50%);
   background:var(--texto); color:var(--papel); padding:12px 18px;
   border-radius:8px; max-width:92vw; }
@@ -95,9 +104,11 @@ dd { margin:0 0 12px; overflow-wrap:anywhere; } a { color:var(--marca); }
     <button role="tab" data-aba="revisar">Revisar</button>
     <button role="tab" data-aba="publicados">Publicados</button>
     <button role="tab" data-aba="descartados">Descartados</button>
+    <button role="tab" data-aba="horarios">Horários</button>
   </nav>
 </header>
 <main id="lista"></main>
+<main id="horarios" hidden></main>
 <dialog id="detalhe"></dialog>
 <div id="recado" role="status" hidden></div>
 <script nonce="__NONCE__">
@@ -106,7 +117,7 @@ const $ = s => document.querySelector(s);
 const ABAS = { revisar: ["pendente", "aprovado", "publicando", "erro"],
   publicados: ["publicado"], descartados: ["reprovado", "expirado"] };
 const NOMES = { revisar: "Revisar", publicados: "Publicados",
-  descartados: "Descartados" };
+  descartados: "Descartados", horarios: "Horários" };
 const ESTADO = { aprovado: "Publicando…", publicando: "Publicando…",
   reprovado: "Reprovado", expirado: "Descartado sem revisão" };
 let aba = "revisar", itens = [], aberto = null, mudou = false, relogio;
@@ -163,10 +174,11 @@ const tamanho = t => [...t.normalize("NFC")
 async function carregar() {
   const pedida = aba;
   try {
-    const j = await pedir("/api/itens?aba=" + aba);
+    const j = await pedir("/api/itens?aba="
+      + (aba === "horarios" ? "revisar" : aba));
     if (pedida !== aba) return;
     itens = j.itens;
-    if (aba === "revisar") acompanhar();
+    if (aba === "revisar" || aba === "horarios") acompanhar();
     const n = ABAS.revisar.reduce((s, e) => s + (j.quantos[e] || 0), 0);
     document.querySelectorAll("nav button").forEach(b => {
       b.textContent = NOMES[b.dataset.aba]
@@ -174,6 +186,9 @@ async function carregar() {
       b.setAttribute("aria-selected", b.dataset.aba === aba);
     });
     document.title = (n ? `(${n}) ` : "") + "Revisão ANCAPSI";
+    $("#lista").hidden = aba === "horarios";
+    $("#horarios").hidden = aba !== "horarios";
+    if (aba === "horarios") return;
     // não troca os botões debaixo do dedo se nada mudou
     const marca = aba + JSON.stringify(itens.map(i => [i.id, i.versao]));
     if ($("#lista").dataset.marca !== marca) {
@@ -365,7 +380,90 @@ function fechar(sem_perguntar) {
 }
 $("#detalhe").addEventListener("cancel", e => { e.preventDefault(); fechar(); });
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  aba = b.dataset.aba; carregar(); });
+  if (b.dataset.aba === aba) return;
+  if (agendaMudou && !confirm("Sair sem salvar os horários?")) return;
+  aba = b.dataset.aba; agendaMudou = false;
+  if (aba === "horarios") abrirHorarios();
+  carregar(); });
+
+// ---------------------------- horários ----------------------------
+let agenda = null, agendaMudou = false;
+async function abrirHorarios() {
+  $("#horarios").replaceChildren(el("p", { class: "vazio" }, "Abrindo…"));
+  try { agenda = await pedir("/api/horarios"); agendaMudou = false;
+    desenharHorarios(); }
+  catch (e) { $("#horarios").replaceChildren(
+    el("p", { class: "vazio" }, e.message)); }
+}
+const minutos = h => +h.slice(0, 2) * 60 + +h.slice(3);
+const hora = m => String(Math.floor(m / 60)).padStart(2, "0") + ":"
+  + String(m % 60).padStart(2, "0");
+// sugestão para o horário novo: uma hora depois do último; se já for tarde, o
+// meio do maior intervalo do dia
+function sugerir(hs) {
+  const m = hs.filter(Boolean).map(minutos).sort((a, b) => a - b);
+  if (!m.length) return "12:00";
+  if (m.at(-1) + 60 <= 23 * 60) return hora(m.at(-1) + 60);
+  let melhor = [0, 0];
+  [6 * 60, ...m].forEach((a, i) => {
+    const b = m[i] ?? a;
+    if (b - a > melhor[1] - melhor[0]) melhor = [a, b]; });
+  return hora(Math.round((melhor[0] + melhor[1]) / 60) * 30);
+}
+function desenharHorarios(foco) {
+  const corpo = el("tbody");
+  let focar;
+  for (const x of agenda.linhas) {
+    const caixa = el("div", { class: "horas" });
+    x.horarios.forEach((h, k) => {
+      const campo = el("input", { type: "time", value: h, required: true });
+      campo.setAttribute("aria-label", `${x.nome}, horário ${k + 1}`);
+      campo.onchange = () => { x.horarios[k] = campo.value; marcar(); };
+      const tirar = el("button", { onclick: () => {
+        x.horarios.splice(k, 1); marcar(); desenharHorarios(); } }, "×");
+      tirar.setAttribute("aria-label", `Tirar ${h} de ${x.nome}`);
+      caixa.append(el("div", { class: "hora" }, campo, tirar));
+      if (foco === x.id && k === x.horarios.length - 1) focar = campo;
+    });
+    const mais = el("button", { onclick: () => {
+      x.horarios.push(sugerir(x.horarios)); marcar(); desenharHorarios(x.id);
+    } }, "+ Horário");
+    mais.setAttribute("aria-label", "Incluir horário em " + x.nome);
+    caixa.append(mais);
+    corpo.append(el("tr", {},
+      el("td", { class: "titulo" }, x.nome,
+        x.aviso && el("div", { class: "erro" }, x.aviso)),
+      el("td", { class: "vezes" }, x.horarios.length
+        ? `${x.horarios.length} por dia` : "Nenhum"),
+      el("td", {}, caixa)));
+  }
+  const salvar = el("button", { class: "sim", id: "salvar-horarios" },
+    "Salvar horários");
+  salvar.onclick = async () => {
+    salvar.disabled = true;
+    try {
+      if (agenda.linhas.some(x => x.horarios.some(h => !h)))
+        throw new Error("Há um horário vazio.");
+      agenda = await pedir("/api/horarios", { versao: agenda.versao,
+        linhas: Object.fromEntries(agenda.linhas.map(
+          x => [x.id, x.horarios])) });
+      agendaMudou = false; desenharHorarios();
+      recado("Horários salvos. Já valem para os próximos.");
+    } catch (e) { recado(e.message); salvar.disabled = false; }
+  };
+  const desfazer = el("button", { onclick: abrirHorarios }, "Desfazer");
+  $("#horarios").replaceChildren(
+    el("p", { class: "fraco" }, "Hora de Brasília em que o programa escreve "
+      + "cada texto. A publicação só acontece depois que você aprovar."),
+    el("table", {}, el("thead", {}, el("tr", {},
+      ...["O que", "Vezes", "Horários"].map(t => el("th", {}, t)))), corpo),
+    el("div", { class: "barra" }, salvar, desfazer));
+  function marcar() {
+    agendaMudou = true; salvar.disabled = desfazer.disabled = false; }
+  salvar.disabled = desfazer.disabled = !agendaMudou;
+  if (focar) focar.focus();
+}
+addEventListener("beforeunload", e => { if (agendaMudou) e.preventDefault(); });
 // o link do aviso abre direto o item: /#12
 async function doLink() {
   await carregar();
