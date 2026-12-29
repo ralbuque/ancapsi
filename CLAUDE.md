@@ -77,12 +77,11 @@ artigo Substack → registra p/ resumo do dia. `mark_posted` ANTES de postar
 Primeira etapa do canal de teste feito por IA. O watcher chama
 `detect_roteiros()` a cada ciclo; na hora, a geração roda em thread própria
 (`roteiros`), para não atrasar a distribuição. Desde 24/12/2026 são 10 vídeos por
-dia em horários espalhados (`horarios`, pedido do Ricardo), no fuso de
-`CLOCK_UTC_OFFSET`: o relógio do servidor está 5 h atrás de Brasília. O horário é
-o de estar pronto no YouTube: começa `antecedencia` (30 min) antes, porque cada
-vídeo levou de 14 a 19 min. Cada horário escreve UM roteiro, com pauta escolhida
-na hora, e para aí: o resto espera o aval (ver Aprovação e produção). `hora` e `quantidade`, ainda escritos no config.py do servidor,
-são ignorados. Etapas: listagem do Visão Libertária → escolha (1 + 3 reservas) → checagem com busca na web (dossiê com
+dia em horários espalhados (pedido do Ricardo); a tabela é dele (ver Horários), no
+fuso de `CLOCK_UTC_OFFSET`: o relógio do servidor está 5 h atrás de Brasília. No
+horário começa a escrita de UM roteiro, com pauta escolhida na hora, e para aí: o
+resto espera o aval (ver Aprovação e produção). `hora`, `quantidade` e
+`antecedencia`, ainda escritos no config.py do servidor, são ignorados. Etapas: listagem do Visão Libertária → escolha (1 + 3 reservas) → checagem com busca na web (dossiê com
 VEREDITO) → rascunho → revisão contra os 9 roteiros anteriores → encurta até
 2x se passar de `max_palavras` → `.md` + `.json` em `roteiros/<data>/` + fila de
 revisão. O `.json` é a entrada das próximas etapas (voz, avatar, imagens).
@@ -109,6 +108,20 @@ que passa é encurtada pelo Claude (`encurtar()`, só cortes, conferido por
 (`TextoLongo`); no comando `narracao.py narrar`, é refeita, até `MAX_NARRACOES`
 (3), com o original em `--longo.txt`. Se ainda passar: ERRO, sem HeyGen (`gerar`/`preparar` recusam) e
 sem envio. `montar` continua permitido, só para ver.
+
+## Horários (`agenda.py`, aba Horários da página)
+
+Desde 29/12/2026: o Ricardo achava confuso ter horários espalhados pelo config.py.
+Uma linha por conta do X e por apresentador, com quantos horários ele quiser (teto
+de 24 por linha, 15 min entre dois, vídeos até 23:30). É a hora de GERAR; publicar
+depende do aval. Fica no `revisao.db` (nota `agenda`). Até ele salvar a primeira
+vez, valem `contas/*/config.json` e os blocos do config.py; depois, **só a tabela**:
+mudar `horarios` ou `FRIDA["enabled"]` no config.py não tem mais efeito. As linhas
+são independentes: Sibila e Frida às 12:00 dão dois roteiros. Cada horário guarda
+quando foi incluído, para não gerar (e cobrar) na hora um que já passou no dia.
+Apresentador sem voz ou avatar não gera, com aviso na tabela. Vaga do dia em
+`estado.json`: "12:00" (Sibila) ou "12:00 frida". Resumo do dia, classic e
+replicação de shorts continuam no config.py.
 
 ## Aprovação e produção (`producao.py`)
 
@@ -287,9 +300,8 @@ página do canal, na busca e em listas: a abertura do vídeo continua igual.
 
 Segunda apresentadora, pedida pelo Ricardo em 25/12/2026: sátira. Militante
 socialista que elogia o governo Lula; o elogio exagerado é a crítica. Nasce
-DESLIGADA; ligada, assume os `horarios` dela, e horário que também é da Sibila
-passa a ser dela. Sem `voice_id`, `avatar_id` ou horários, a Sibila continua com
-tudo. `python ancapsi.py roteiros frida` faz um avulso, mesmo desligada; sem
+sem horários, que são da tabela (ver Horários), e não gera sem `voice_id` e
+`avatar_id`. `python ancapsi.py roteiros frida` faz um avulso, mesmo desligada; sem
 `voice_id`, só o texto. A marca é `"apresentadora": "frida"` no `.json` do
 roteiro: narração, vídeo, envio e redes escolhem voz, avatar, nome e avisos por
 ela, e os arquivos terminam em `--frida`. Roteiro sem a marca é da Sibila. Sem o
@@ -305,10 +317,9 @@ só os créditos têm versão curta. No X vai só o título, como nos da Sibila.
 ## Peter Turguniev (`apresentadoras.py`, bloco `PETER`)
 
 Terceiro apresentador, pedido em 26/12/2026: o avatar do próprio Ricardo, para
-ver a reação do público. Assume 15:00 e 19:00 (escolha
-dele), dentro dos 10 vídeos por dia. Vem LIGADO, mas só entra no ar com
-`voice_id` e `avatar_id`; até lá a Sibila faz os dois. Horário pedido também pela
-Frida fica com ela, com aviso no log. O texto usa as regras da Sibila
+ver a reação do público. Começou com 15:00 e 19:00 (escolha
+dele), dentro dos 10 vídeos por dia; hoje os horários são da tabela. Só gera com
+`voice_id` e `avatar_id`. O texto usa as regras da Sibila
 (`REGRAS_ESCRITA` já é a voz do Peter) e não passa por `adaptar()`; a revisão
 contra repetição junta os roteiros dos dois. O aviso de IA é próprio (`aviso_ia`),
 porque o público conhece o Ricardo de verdade. A voz tem de ser do ElevenLabs: a

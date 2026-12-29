@@ -2,9 +2,8 @@
 """Gerador diário de roteiros do ANCAPSI.
 
 Roda dentro do ancapsi.py, em uma thread própria: se demorar ou falhar, a
-distribuição do canal continua. Faz um roteiro para cada um dos "horarios"
-(de Brasília). Começa "antecedencia" minutos antes, para o vídeo estar no
-YouTube na hora. A cada horário:
+distribuição do canal continua. Faz um roteiro em cada horário (de Brasília)
+da tabela da página de revisão (agenda.py). A cada horário:
 
   1. busca as notícias sugeridas no Visão Libertária;
   2. o Claude escolhe a melhor pauta, mais as reservas;
@@ -29,6 +28,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+import agenda
 import apresentadoras
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -43,10 +43,9 @@ ACERVO_DIR = BASE_DIR / "acervo" / "principal"
 
 PADROES = {
     "enabled": True,
-    # um vídeo por horário, no fuso de CLOCK_UTC_OFFSET (Brasília)
+    # só até a tabela de horários ser salva na página de revisão (agenda.py)
     "horarios": ["06:00", "10:00", "12:00", "13:00", "15:00",
                  "17:00", "18:00", "19:00", "20:00", "21:00"],
-    "antecedencia": 30,         # minutos antes do horário para começar
     "max_palavras": 440,        # limite do texto falado, com a chamada
     "modelo": "claude-opus-5-6",
     "esforco": "medium",        # low / medium / high: mais alto = mais caro
@@ -68,6 +67,7 @@ ESPERA_TENTATIVA = 30 * 60      # segundos entre tentativas
 TOLERANCIA = 60                 # minutos de atraso até pular o horário
 RESERVAS = 3                    # pautas extras, se a checagem reprovar
 TITULOS_RECENTES = 40           # assuntos a não repetir: uns 4 dias
+SIBILA = "sibila"               # nome da linha dela na tabela de horários
 AVULSO = "avulso"               # pedido por comando, fora dos horários
 PALAVRAS_POR_MINUTO = 165       # medido na voz da Sibila, em 22/12/2026
 # o vídeo é um Short, de até 3 minutos: 440 palavras dão uns 2min40s. Vale
@@ -104,27 +104,8 @@ class Gerador:
         self.cfg = {**PADROES, **(cfg or {})}
         self.cfg["max_palavras"] = min(int(self.cfg["max_palavras"]),
                                        TETO_PALAVRAS)
-        # horário: quem apresenta (o que não estiver aqui é da Sibila)
-        self.dono, self.avisos = {}, []
-        for quem in apresentadoras.PADROES:
-            nome = quem.capitalize()
-            try:
-                dele, falta = apresentadoras.horarios(quem)
-                dele = ler_horarios(dele, quem.upper())
-            except ValueError as e:     # não pode parar os vídeos da Sibila
-                dele, falta = [], str(e)
-            if falta:
-                self.avisos.append(f"{nome}: NÃO entra no ar, {falta}")
-            for h in dele:
-                if h in self.dono:
-                    self.avisos.append(f"{nome}: o horário das {h} já é de "
-                                       f"{self.dono[h].capitalize()}")
-                else:
-                    self.dono[h] = quem
-            meus = [h for h in dele if self.dono[h] == quem]
-            if meus:
-                self.avisos.append(f"{nome}: às {', '.join(meus)}")
-        self.horarios = ler_horarios([*self.cfg["horarios"], *self.dono])
+        self.avisos = []
+        self._ler_agenda()
         self.quem = ""          # apresenta o vídeo em andamento; "" = Sibila
         self.api_key = api_key
         self._log = log
@@ -135,6 +116,44 @@ class Gerador:
         self._sistema_cache = None
 
     # ------------------------------ BÁSICO -----------------------------
+
+    def _ler_agenda(self) -> None:
+        """self.todas: {(quem, horário): quando foi incluído}, da tabela da
+        página. self.vagas: só de quem já pode gerar, na ordem do dia."""
+        self.todas = {}
+        for quem in ("", *apresentadoras.PADROES):
+            salvos = agenda.ler(agenda.VIDEO + (quem or SIBILA))
+            if salvos is None:
+                self.todas = self._agenda_do_config()
+                break
+            for h, desde in salvos.items():
+                self.todas[quem, h] = desde
+        self.vagas = {}
+        for (quem, h), desde in sorted(self.todas.items(),
+                                       key=lambda x: (x[0][1], x[0][0])):
+            falta = apresentadoras.falta(quem) if quem else ""
+            if falta:
+                aviso = f"{quem.capitalize()}: não gera, {falta}"
+                if aviso not in self.avisos:
+                    self.avisos.append(aviso)
+            else:
+                self.vagas[f"{h} {quem}".strip()] = (quem, h, desde)
+
+    def _agenda_do_config(self) -> dict:
+        """Antes de a tabela ser salva: horário de outra pessoa não é da
+        Sibila, e quem não está pronto não assume nenhum."""
+        dono = {}
+        for quem in apresentadoras.PADROES:
+            b = apresentadoras.bloco(quem)
+            if not b["enabled"] or apresentadoras.falta(quem):
+                continue
+            try:
+                for h in ler_horarios(b["horarios"], quem.upper()):
+                    dono.setdefault(h, quem)
+            except ValueError as e:     # não pode parar os vídeos da Sibila
+                self.avisos.append(str(e))
+        return {(dono.get(h, ""), h): 0 for h in ler_horarios(
+            [*self.cfg["horarios"], *dono])}
 
     @property
     def frida(self) -> bool:
@@ -177,31 +196,36 @@ class Gerador:
             dia = {"data": hoje, "vagas": {}}
         return dia
 
-    def proximo_horario(self, dia: dict) -> str:
-        """Primeiro horário a fazer agora, ou "" se não houver."""
+    def _atraso(self, vaga: str) -> float:
+        """Minutos desde o horário; negativo se ainda não chegou, ou se ele
+        entrou na tabela depois de já ter passado hoje."""
+        _, h, desde = self.vagas[vaga]
         agora = self.agora()
-        minuto = agora.hour * 60 + agora.minute
-        for h in self.horarios:
-            alvo = em_minutos(h)
-            if minuto < alvo - int(self.cfg["antecedencia"]):
-                break
-            v = dia["vagas"].get(h, {})
-            if (minuto <= alvo + TOLERANCIA and not v.get("concluido")
+        alvo = agora.replace(hour=int(h[:2]), minute=int(h[3:]), second=0,
+                             microsecond=0)
+        if alvo.timestamp() < desde:
+            return -1
+        return (agora - alvo).total_seconds() / 60
+
+    def proximo_horario(self, dia: dict) -> str:
+        """Primeira vaga a fazer agora, ou "" se não houver."""
+        for nome in self.vagas:
+            v = dia["vagas"].get(nome, {})
+            if (0 <= self._atraso(nome) <= TOLERANCIA
+                    and not v.get("concluido")
                     and v.get("tentativas", 0) < MAX_TENTATIVAS
                     and time.time() - v.get("ultima", 0) >= ESPERA_TENTATIVA):
-                return h
+                return nome
         return ""
 
     def _pulados(self, vagas: dict) -> None:
         """Mostra os horários que passaram sem nenhuma tentativa: programa
         parado ou vídeo anterior demorado. Não são feitos depois, para não
         sair (nem gastar) tudo de uma vez."""
-        agora = self.agora()
-        for h in self.horarios:
-            if (h not in vagas and agora.hour * 60 + agora.minute
-                    > em_minutos(h) + TOLERANCIA):
+        for h in self.vagas:
+            if h not in vagas and self._atraso(h) > TOLERANCIA:
                 vagas[h] = {"pulado": True}
-                self.p(f"AVISO: o horário das {h} passou sem vídeo e não "
+                self.p(f"AVISO: o horário das {h} passou sem roteiro e não "
                        "será feito")
 
     def na_hora(self) -> bool:
@@ -412,7 +436,7 @@ class Gerador:
         pedido = (
             f"Escolha até {qtd} notícias, da melhor para a pior. A "
             "primeira vira roteiro agora; as outras são reservas. O canal faz "
-            f"{len(self.horarios)} vídeos por dia, em horários diferentes: "
+            f"{len(self.vagas)} vídeos por dia, em horários diferentes: "
             "varie os temas em relação aos últimos títulos.\n\nTítulos dos roteiros recentes (não repita o "
             "assunto):\n"
             + ("\n".join(f"- {t}" for t in anteriores) or "- nenhum")
@@ -649,7 +673,7 @@ class Gerador:
         horario = avulso if manual else self.proximo_horario(dia)
         if not horario:         # outra execução fez antes de a trava soltar
             return 0
-        self.quem = quem if manual else self.dono.get(horario, "")
+        self.quem = quem if manual else self.vagas[horario][0]
         self._pulados(vagas)
         if manual and vagas.get(avulso, {}).get("concluido"):
             del vagas[avulso]
@@ -659,9 +683,9 @@ class Gerador:
         self.salvar_estado(estado)  # antes de gastar: limita as repetições
         self.p("=" * 60)
         self.p(f"INÍCIO | {self.agora():%d/%m/%Y %H:%M} | "
-               + ("vídeo avulso" if manual else f"vídeo das {horario} "
-                  f"({self.horarios.index(horario) + 1} de "
-                  f"{len(self.horarios)})")
+               + ("vídeo avulso" if manual else f"roteiro das {horario} "
+                  f"({list(self.vagas).index(horario) + 1} de "
+                  f"{len(self.vagas)})")
                + (f" | {self.quem.upper()}" if self.quem else "")
                + f" | tentativa {vaga['tentativas']} | "
                f"limite de {self.cfg['max_palavras']} palavras")
@@ -726,11 +750,6 @@ class Gerador:
 
 
 # ------------------------------- FUNÇÕES -------------------------------
-
-def em_minutos(horario: str) -> int:
-    h, m = horario.split(":")
-    return int(h) * 60 + int(m)
-
 
 def ler_horarios(lista, bloco: str = "ROTEIROS") -> list:
     """["6:00", "21:30"] em ordem, sem repetição e no formato HH:MM."""

@@ -34,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+import agenda
 import fila
 import roteiros
 import x_direto
@@ -116,9 +117,11 @@ def ler_conta(nome: str) -> dict:
          **json.loads((pasta / "config.json").read_text(encoding="utf-8")),
          "id": nome,
          "prompt": (pasta / "prompt.md").read_text(encoding="utf-8")}
-    c["horarios"] = sorted({int(h) for h in c["horarios"]})
-    if any(not 0 <= h <= 23 for h in c["horarios"]):
-        raise ErroPosts(f"{nome}: horários devem ir de 0 a 23")
+    # {horário: quando foi incluído}. Os do config.json, em horas cheias, só
+    # valem até a tabela da página de revisão ser salva
+    salvos = agenda.ler(agenda.POST + nome)
+    c["horarios"] = salvos if salvos is not None else {
+        f"{int(h):02d}:00": 0 for h in sorted(c["horarios"])}
     try:
         inicial = json.loads((pasta / "historico_inicial.json").read_text(
             encoding="utf-8"))
@@ -129,15 +132,20 @@ def ler_conta(nome: str) -> dict:
     return c
 
 
-def pendente(horarios: list, agora: datetime, ultima: float) -> datetime:
+def pendente(horarios: dict, agora: datetime, ultima: float) -> datetime:
     """Último horário que passou, se ainda não foi atendido e não está atrasado
-    demais; senão, None."""
-    if not horarios:
+    demais; senão, None. O que entrou na tabela depois de passar não conta."""
+    passados = []
+    for h, desde in horarios.items():
+        alvo = agora.replace(hour=int(h[:2]), minute=int(h[3:]), second=0,
+                             microsecond=0)
+        if alvo > agora:
+            alvo -= timedelta(days=1)
+        if alvo.timestamp() >= desde:
+            passados.append(alvo)
+    if not passados:
         return None
-    hoje = agora.replace(minute=0, second=0, microsecond=0)
-    passados = [hoje.replace(hour=h) for h in horarios if h <= agora.hour]
-    alvo = (max(passados) if passados else
-            (hoje - timedelta(days=1)).replace(hour=max(horarios)))
+    alvo = max(passados)
     if (agora - alvo > timedelta(hours=ATRASO_MAXIMO)
             or (ultima and ultima >= alvo.timestamp())):
         return None
@@ -454,7 +462,9 @@ class Posts:
                 try:
                     self.p(f"{nome}: post das {alvo:%H:%M}")
                     self.gerar(nome)
-                    fila.nota(f"feito:{nome}", time.time())
+                    # o horário, e não a hora em que acabou: o seguinte pode
+                    # ter chegado no meio
+                    fila.nota(f"feito:{nome}", alvo.timestamp())
                 except Exception as e:  # noqa: BLE001 — as outras continuam
                     self._log(f"ERRO nos posts: {nome} ({vezes}ª de "
                               f"{MAX_TENTATIVAS} tentativas): "
@@ -759,7 +769,7 @@ def main() -> int:
                     x = "autorizada"
                 except x_direto.ErroX as e:
                     x = str(e)
-                p.p(f"{nome}: às {', '.join(f'{h}h' for h in c['horarios'])}"
+                p.p(f"{nome}: às {', '.join(c['horarios']) or 'nenhum horário'}"
                     f" | @{c['usuario_x']}: {x}")
             for chave, uso in (("openai_key", "charges"),
                                ("x_bearer_token", "tendências do X")):

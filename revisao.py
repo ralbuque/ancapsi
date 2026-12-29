@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import agenda
 import fila
 
 PAGINA = Path(__file__).resolve().parent / "revisao.html"
@@ -186,6 +187,8 @@ def criar_servidor(cfg: dict, porteiro, avisar=print):
                 aba = parse_qs(u.query).get("aba", ["revisar"])[0]
                 self.json({"itens": fila.listar(ABAS[aba], limite=100),
                            "quantos": fila.contar()})
+            elif u.path == "/api/horarios":
+                self.json(agenda.tabela())
             elif m := re.fullmatch(r"/imagem/(\d+)", u.path):
                 item = fila.ler(int(m[1]))
                 # o nome vem do banco, nunca do endereço
@@ -205,6 +208,13 @@ def criar_servidor(cfg: dict, porteiro, avisar=print):
             if not 0 < tamanho <= MAX_CORPO:
                 raise ValueError("pedido grande demais ou vazio")
             q = json.loads(self.rfile.read(tamanho))
+            if self.path == "/api/horarios":
+                tabela = agenda.salvar(int(q["versao"]), dict(q["linhas"]))
+                avisar("[revisao] horários novos: " + " | ".join(
+                    f"{x['nome']}: {', '.join(x['horarios']) or 'nenhum'}"
+                    for x in tabela["linhas"]))
+                self.json(tabela)
+                return
             m = re.fullmatch(r"/api/item/(\d+)/([a-z]+)", self.path)
             if not m:
                 raise ValueError("ação desconhecida")

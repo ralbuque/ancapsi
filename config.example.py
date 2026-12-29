@@ -210,10 +210,10 @@ ACERVO_MAX_MB = 500
 # Fazer um agora, além dos horários: python ancapsi.py roteiros
 ROTEIROS = {
     "enabled": True,
-    # um vídeo por horário, na hora de Brasília (CLOCK_UTC_OFFSET)
+    # Horários (Brasília): mude na página de revisão, aba Horários. Estes só
+    # valem até você salvar a tabela pela primeira vez
     "horarios": ["06:00", "10:00", "12:00", "13:00", "15:00",
                  "17:00", "18:00", "19:00", "20:00", "21:00"],
-    "antecedencia": 30,     # começa tantos minutos antes, para estar pronto
     "max_palavras": 440,    # LIMITE de tamanho, já com a chamada fixa (~30):
                             # 440 = ~2min40s. É o teto, para caber em um
                             # Short (3 min); aqui só dá para diminuir
@@ -272,13 +272,11 @@ VIDEO = {
 }
 
 # --- Frida Luxemburgo, a segunda apresentadora (apresentadoras.py) ---
-# Sátira: elogia o governo para criticá-lo. Desligada, a Sibila faz tudo.
-# Fazer um vídeo dela agora, mesmo desligada: python ancapsi.py roteiros frida
+# Sátira: elogia o governo para criticá-lo. Sem horários, a Sibila faz tudo.
+# Fazer um vídeo dela agora: python ancapsi.py roteiros frida
 # (o roteiro vai para a página de revisão)
 FRIDA = {
-    "enabled": False,           # True: assume os horários abaixo
-    "horarios": [],             # ex.: ["12:00", "18:00"]. Horário que também
-                                # é da Sibila passa a ser da Frida
+    # horários: na página de revisão, aba Horários
     "voice_id": "",             # voz no ElevenLabs
     "avatar_id": "",            # visual no HeyGen
     # "ajustes": {"stability": 0.3, "style": 0.6},  # voz mais exagerada
@@ -289,13 +287,10 @@ FRIDA = {
 }
 
 # --- Peter Turguniev, o seu próprio avatar (apresentadoras.py) ---
-# Assume os horários abaixo assim que tiver voice_id e avatar_id; até lá, a
-# Sibila faz esses vídeos. O texto segue as mesmas regras do dela.
+# Só gera com voice_id e avatar_id. Horários: na página de revisão. O texto segue as mesmas regras do dela.
 # Achar os IDs:  python video.py avatares   e   python narracao.py vozes
 # Fazer um vídeo dele agora:  python ancapsi.py roteiros peter
 PETER = {
-    "enabled": True,            # False: os horários voltam para a Sibila
-    "horarios": ["15:00", "19:00"],
     "voice_id": "",             # clone da sua voz no ElevenLabs
     "avatar_id": "",            # visual no HeyGen
     # "ajustes": {"stability": 0.5, "similarity_boost": 0.75},
@@ -358,7 +353,8 @@ REDES = {
 }
 
 # --- Posts de texto no X, com a sua revisão (posts.py) ---
-# Contas, horários e linha editorial: pasta contas/. Nada sai sem você aprovar.
+# Contas e linha editorial: pasta contas/. Horários: na página de revisão.
+# Nada sai sem você aprovar.
 # Passo a passo: README.md, "Posts no X e página de revisão".
 # Ver o que falta:       python posts.py conferir
 # Ligar cada conta:      python posts.py autorizar ancapsu   (uma vez por conta)

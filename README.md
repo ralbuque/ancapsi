@@ -59,12 +59,13 @@ O texto de cada transcrição e os links de referência ficam em `acervo/` (só 
 
 ## Roteiros diários por IA
 
-São 10 por dia, prontos às 6h, 10h, 12h, 13h, 15h, 17h, 18h, 19h, 20h e 21h de Brasília. Para cada horário, 30 minutos antes, o `roteiros.py` escolhe uma notícia do Visão Libertária, checa os fatos na internet, escreve, revisa e põe o roteiro na [página de revisão](#posts-no-x-e-página-de-revisão).
+Em cada horário da aba **Horários** da página de revisão, o `roteiros.py` escolhe uma notícia do Visão Libertária, checa os fatos na internet, escreve, revisa e põe o roteiro na [página de revisão](#posts-no-x-e-página-de-revisão).
 
 **Nada é narrado, pago nem publicado antes de você aprovar.** Aprovado, o programa grava a voz, faz o vídeo e o envia ao YouTube já público, em uns 20 minutos, um vídeo por vez; se ele cair no meio, continua de onde parou. Dá para mudar o texto e o título antes. Se o áudio passar de 2min55s, o texto é encurtado e volta para você aprovar de novo. Sem decisão em 72 horas, o roteiro é descartado. A página precisa estar no ar: sem ela, nenhum roteiro é gerado.
 
 - Requer `python -m pip install anthropic` e `ANTHROPIC_API_KEY`.
-- Horários e tamanho: bloco `ROTEIROS` do `config.py` (`horarios`, `antecedencia` em minutos e `max_palavras`, o limite do texto falado). As linhas antigas `hora` e `quantidade` não valem mais.
+- Horários: aba **Horários** da página de revisão, para os vídeos de cada apresentador e os posts de cada conta. Inclua ou tire quantos quiser e salve; valem em até uns 5 minutos, sem reiniciar. É a hora de escrever o texto; a publicação depende de você aprovar. Os horários do `config.py` e da pasta `contas/` só valem até você salvar a tabela pela primeira vez.
+- Tamanho: `max_palavras`, o limite do texto falado, no bloco `ROTEIROS` do `config.py`.
 - Horário que passar mais de 1 hora sem ser feito (programa parado, por exemplo) é pulado, para não sair tudo de uma vez.
 - Estilo: edite `roteiros_estilo.md`; o exemplo aprovado fica em `roteiros_exemplo.md`.
 - Fazer um agora, além dos horários: `python ancapsi.py roteiros`. Cada passo aparece no console e no `log.txt` com `[roteiros]`.
@@ -120,17 +121,17 @@ Uso:
 
 ## Frida Luxemburgo, a segunda apresentadora
 
-Personagem de sátira: elogia o governo para criticá-lo. Vem desligada, e a Sibila continua com todos os horários.
+Personagem de sátira: elogia o governo para criticá-lo. Começa sem horários, e a Sibila continua com todos os horários.
 
 1. Copie o bloco `FRIDA` do `config.example.py` para o `config.py` e preencha `voice_id` (ElevenLabs) e `avatar_id` (HeyGen).
-2. Faça um vídeo de teste: `python ancapsi.py roteiros frida`. Funciona mesmo desligada. O roteiro aparece na página de revisão; aprovado, vira vídeo público, e o avatar é cobrado.
-3. Se gostar, ponha os horários dela em `horarios` e mude `enabled` para `True`. Horário que também é da Sibila passa a ser da Frida.
+2. Faça um vídeo de teste: `python ancapsi.py roteiros frida`. O roteiro aparece na página de revisão; aprovado, vira vídeo público, e o avatar é cobrado.
+3. Se gostar, inclua horários na linha dela, na aba **Horários** da página de revisão, e tire os que quiser da Sibila.
 
 O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do TikTok; não aparece na tela. O tom sai de `REGRAS_FRIDA`, no `roteiros.py`, e do exemplo em `roteiros_frida.md`.
 
 ## Peter Turguniev, o avatar do Ricardo
 
-Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. Assume os vídeos das 15:00 e das 19:00 assim que tiver voz e avatar; até lá, a Sibila faz esses horários.
+Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. Só gera depois de ter voz e avatar.
 
 1. Copie o bloco `PETER` do `config.example.py` para o `config.py`.
 2. `avatar_id`: rode `python video.py avatares` e copie o ID que aparece ao lado do nome.
@@ -138,7 +139,7 @@ Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. 
 4. Ponha as fotos da capa em `fotos/peter/`: PNG com fundo transparente, com a expressão no nome (`indignada.png`, `seria.png`...).
 5. Faça um vídeo de teste: `python ancapsi.py roteiros peter`. O roteiro aparece na página de revisão; aprovado, vira vídeo público, e o avatar é cobrado.
 
-Para mudar os horários, edite `horarios` no bloco. Para devolvê-los à Sibila, `"enabled": False`.
+Os horários dele são os da linha do Peter, na aba **Horários** da página de revisão.
 
 ## Vídeos da Sibila no Instagram, TikTok e X
 
@@ -164,7 +165,7 @@ O limite é de 20 minutos por vídeo, mesmo sem Premium. Enquanto o X não estiv
 
 ## Posts no X e página de revisão
 
-O `posts.py` escreve posts de texto para quatro contas do X (@ancapsu, @mundoemrevo, @palacioassombra e @ralbuque) nos horários de `contas/<conta>/config.json`. Cada post espera a sua decisão em uma página, no celular ou no computador: aprovar, editar ou reprovar. **Nada sai sem você aprovar**; aprovado, sai na hora. O que ficar 72 horas sem decisão é descartado, e dá para recuperar na aba Descartados.
+O `posts.py` escreve posts de texto para quatro contas do X (@ancapsu, @mundoemrevo, @palacioassombra e @ralbuque) nos horários da aba **Horários**. Cada post espera a sua decisão em uma página, no celular ou no computador: aprovar, editar ou reprovar. **Nada sai sem você aprovar**; aprovado, sai na hora. O que ficar 72 horas sem decisão é descartado, e dá para recuperar na aba Descartados.
 
 Preparar, uma vez só, no servidor:
 
