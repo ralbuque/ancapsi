@@ -372,7 +372,9 @@ def _compor(plano: dict, visual: dict, saida: Path, fonte: str, foto: Path,
         visual["assunto"])
     ass = pasta / f"{base}--capa.ass"
     ass.write_text(texto_ass(plano["est"]["capa"], visual["assunto"],
-                             data_curta(pasta.parent.name), fonte, credito,
+                             data_curta(
+                                 (plano["rot"].get("gravado_em")
+                                  or pasta.parent.name)[:10]), fonte, credito,
                              pe),
                    encoding="utf-8")
     cheia = (f"scale={L}:{A}:force_original_aspect_ratio=increase,"

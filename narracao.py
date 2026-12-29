@@ -82,6 +82,15 @@ class ErroNarracao(Exception):
     pass
 
 
+class TextoLongo(Exception):
+    """O áudio do texto aprovado passou do limite; "texto" é a versão curta,
+    que ainda precisa do aval."""
+
+    def __init__(self, texto: str, segundos: float):
+        super().__init__(f"o áudio ficou com {segundos:.0f}s")
+        self.texto, self.segundos = texto, segundos
+
+
 def configuracao() -> dict:
     import config
     cfg = {**PADROES, **(getattr(config, "NARRACAO", None) or {})}
@@ -181,7 +190,8 @@ class Narrador:
     def chamada(self, rot: dict, voz: dict) -> str:
         return roteiros.montar_chamada(
             self.g.cfg, voz.get("apresentacao") or APRESENTACAO_NEUTRA,
-            voz.get("genero", "m"), datetime.fromisoformat(rot["gerado_em"]),
+            voz.get("genero", "m"), datetime.fromisoformat(
+                rot.get("gravado_em") or rot["gerado_em"]),
             rot["pauta"].get("autor"))
 
     def encurtar(self, texto: str, alvo: int, rot: dict, voz: dict) -> str:
@@ -270,8 +280,25 @@ class Narrador:
                 self.g._log(f"ERRO na narração: {arq.stem}, voz {nome}: {e}")
         return feitas
 
+    def texto(self, rot: dict, nome: str) -> str:
+        """O roteiro na voz de quem vai falar."""
+        (_, voz), = self.vozes([nome])
+        # o texto da Frida e o do Peter já foram escritos na voz deles
+        pronto = nome == apresentadoras.de_quem(rot)
+        if not pronto and (voz.get("genero") == "f"
+                           or voz.get("apresentacao")):
+            return self.adaptar(rot, voz)
+        self.p("  texto original, sem adaptação")
+        return rot["roteiro"].strip()
+
+    def narrar_aprovado(self, arq: Path, rot: dict, nome: str) -> None:
+        """Narra o .txt que o Ricardo aprovou (producao.py). Levanta exceção:
+        TextoLongo, se passar do limite, porque o corte precisa do aval."""
+        (_, voz), = self.vozes([nome])
+        self._narrar_voz(arq, rot, nome, voz, False, aprovado=True)
+
     def _narrar_voz(self, arq: Path, rot: dict, nome: str, voz: dict,
-                    so_texto: bool) -> None:
+                    so_texto: bool, aprovado: bool = False) -> None:
         self.p(f"VOZ: {nome} (gênero {voz.get('genero', 'm')}, "
                f"voice_id {voz.get('voice_id') or 'VAZIO'})")
         if not so_texto and not voz.get("voice_id"):
@@ -287,14 +314,7 @@ class Narrador:
                    "para refazer a partir do roteiro)")
             texto = txt.read_text(encoding="utf-8")
         else:
-            # o texto da Frida e o do Peter já foram escritos na voz deles
-            pronto = nome == apresentadoras.de_quem(rot)
-            if not pronto and (voz.get("genero") == "f"
-                               or voz.get("apresentacao")):
-                texto = self.adaptar(rot, voz)
-            else:
-                self.p("  texto original, sem adaptação")
-                texto = rot["roteiro"].strip()
+            texto = self.texto(rot, nome)
             txt.write_text(texto + "\n", encoding="utf-8")
             self.p(f"  texto gravado em {txt}")
         if so_texto:
@@ -321,6 +341,8 @@ class Narrador:
                    f"{roteiros.MAXIMO_SEGUNDOS}s. Encurtando de {palavras} "
                    f"para {alvo} palavras")
             texto = self.encurtar(texto, alvo, rot, voz)
+            if aprovado:
+                raise TextoLongo(texto, seg)
             longo = pasta / f"{base}--longo.txt"
             if not longo.exists():
                 txt.replace(longo)
@@ -408,30 +430,6 @@ class Narrador:
 
 
 # ------------------------------- FUNÇÕES -------------------------------
-
-def narrar_novo(gerador, arq_md: Path) -> None:
-    """Chamado pelo roteiros.py depois de entregar cada roteiro."""
-    cfg = configuracao()
-    n = Narrador(cfg, gerador)
-    if not cfg["enabled"] or not cfg["api_key"]:
-        n.p("desligada" if not cfg["enabled"] else
-            "desligada: sem NARRACAO[\"api_key\"] no config.py")
-        return
-    rot = json.loads(arq_md.with_suffix(".json").read_text(encoding="utf-8"))
-    quem = apresentadoras.de_quem(rot)
-    if quem and not apresentadoras.bloco(quem)["voice_id"]:
-        n.p(f"falta {quem.upper()}[\"voice_id\"] no config.py: fico só no "
-            "texto")
-        return
-    n.narrar(arq_md.with_suffix(".json"))
-    n.mostrar_saldo()
-    n.p(f"custo desta narração: ~US$ {n.custo:.2f}")
-    try:                    # próxima etapa; o import fica aqui porque o
-        import video        # video.py importa este módulo
-        video.produzir_novo(gerador, arq_md)
-    except Exception as e:  # noqa: BLE001
-        gerador._log(f"ERRO no vídeo: {type(e).__name__}: {e}")
-
 
 def dica(status: int, corpo: str) -> str:
     if "quota" in corpo:
@@ -609,9 +607,9 @@ def main() -> int:
                   "python ancapsi.py roteiros")
             return 1
         roteiros.SAIDA_DIR.mkdir(exist_ok=True)
-        with roteiros.trava(roteiros.TRAVA_FILE) as livre:
+        with roteiros.trava(roteiros.PRODUCAO_FILE) as livre:
             if not livre:
-                nar.p("O programa está gerando roteiros agora; tente depois.")
+                nar.p("O programa está fazendo um vídeo agora; tente depois.")
                 return 1
             esperadas = sum(len(args.voz or nar.usar(json.loads(
                 x.read_text(encoding="utf-8")))) for x in arqs)

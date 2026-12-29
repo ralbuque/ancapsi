@@ -2467,10 +2467,12 @@ def _gerador_roteiros():
 
 
 def detect_roteiros() -> None:
-    """Em cada horário configurado, faz um vídeo em uma thread própria:
+    """Em cada horário configurado, escreve um roteiro em uma thread própria:
     leva vários minutos e não pode atrasar a detecção nem as publicações."""
     global _roteiros_thread
     try:
+        if not _revisao:        # sem a página, ninguém aprovaria
+            return
         if _roteiros_thread and _roteiros_thread.is_alive():
             return
         g = _gerador_roteiros()
@@ -2482,32 +2484,51 @@ def detect_roteiros() -> None:
         log(f"ERRO nos roteiros: {e}")
 
 
+_revisao = None     # configuração da página de revisão, quando no ar
 _posts = None       # posts.Posts, quando ligado
 
 
-def start_posts() -> None:
-    """Posts de texto no X (posts.py) e a página em que o Ricardo os aprova
-    (revisao.py). Sem a página não há quem aprove, então nada é gerado."""
-    global _posts
+def start_revisao() -> None:
+    """Página em que o Ricardo aprova posts e roteiros (revisao.py) e quem
+    faz o vídeo dos aprovados (producao.py). Sem a página não há quem aprove,
+    então nem posts nem roteiros são gerados."""
+    global _revisao
     try:
-        import posts
-        cfg = posts.configuracao()
-        if not cfg["enabled"]:
-            log("[posts] desligado")
-            return
-        if not ANTHROPIC_API_KEY:
-            raise ValueError("falta ANTHROPIC_API_KEY no config.py")
         import revisao
         pagina = revisao.configuracao()
         srv = revisao.abrir(pagina, log)
         threading.Thread(target=srv.serve_forever, daemon=True,
                          name="revisao").start()
+        import producao
+        import roteiros
+        p = producao.Producao(lambda: roteiros.Gerador(
+            ROTEIROS, ANTHROPIC_API_KEY, log, notify, CLOCK_UTC_OFFSET), log)
+        threading.Thread(target=p.produtor, daemon=True,
+                         name="producao").start()
+        _revisao = pagina
+        log(f"[revisao] página em {pagina['endereco']}")
+    except Exception as e:      # noqa: BLE001 — não impede a distribuição
+        log("ERRO na revisão: a página não abriu, e sem ela não faço posts nem "
+            f"roteiros: {type(e).__name__}: {e}")
+
+
+def start_posts() -> None:
+    """Posts de texto no X (posts.py)."""
+    global _posts
+    try:
+        import posts
+        cfg = posts.configuracao()
+        if not cfg["enabled"] or not _revisao:
+            log("[posts] desligado" + (": sem a página de revisão"
+                                       if cfg["enabled"] else ""))
+            return
+        if not ANTHROPIC_API_KEY:
+            raise ValueError("falta ANTHROPIC_API_KEY no config.py")
         _posts = posts.Posts(cfg, ANTHROPIC_API_KEY, log, notify,
-                             CLOCK_UTC_OFFSET, pagina["endereco"])
+                             CLOCK_UTC_OFFSET, _revisao["endereco"])
         threading.Thread(target=_posts.publicador, daemon=True,
                          name="publicador").start()
-        log(f"[posts] LIGADO: {', '.join(posts.contas())} | revisão em "
-            f"{pagina['endereco']}")
+        log(f"[posts] LIGADO: {', '.join(posts.contas())}")
     except Exception as e:      # noqa: BLE001 — não impede a distribuição
         log(f"ERRO nos posts: não liguei: {type(e).__name__}: {e}")
 
@@ -3607,6 +3628,7 @@ def main() -> None:
                 f.write_text("\n", encoding="utf-8")
         threading.Thread(target=ticker_thread, daemon=True,
                          name="ticker").start()
+    start_revisao()
     start_posts()
     threading.Thread(target=worker, daemon=True, name="worker").start()
     threading.Thread(target=watcher, daemon=True, name="watcher").start()

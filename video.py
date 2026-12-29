@@ -586,9 +586,9 @@ class Produtor:
             self.montar(plano)
             return True
         except Exception as e:      # noqa: BLE001 — não pode afetar o resto
-            self.g._log(f"ERRO no vídeo: {arq.stem}: "
-                        + (str(e) if isinstance(e, ErroVideo)
-                           else f"{type(e).__name__}: {e}"))
+            self.falha = (str(e) if isinstance(e, ErroVideo)
+                          else f"{type(e).__name__}: {e}")
+            self.g._log(f"ERRO no vídeo: {arq.stem}: {self.falha}")
             return False
 
     def conferir(self) -> None:
@@ -692,23 +692,6 @@ class Produtor:
 
 
 # ------------------------------- FUNÇÕES -------------------------------
-
-def produzir_novo(gerador, arq_md: Path) -> None:
-    """Chamado pelo narracao.py depois de narrar cada roteiro."""
-    cfg = configuracao()
-    v = Produtor(cfg, gerador)
-    if not (cfg["automatico"] and cfg["api_key"]):
-        v.p("vídeo não é automático; para fazer: python video.py gerar")
-        return
-    arq = arq_md.with_suffix(".json")
-    if not v.produzir(arq):
-        return
-    try:                    # próxima etapa; o import fica aqui porque o
-        import envio        # envio.py importa este módulo
-        envio.enviar_novo(gerador, arq)
-    except Exception as e:  # noqa: BLE001
-        gerador._log(f"ERRO no envio ao YouTube: {type(e).__name__}: {e}")
-
 
 def dica(status: int, corpo: str) -> str:
     if status == 402:
@@ -1038,9 +1021,9 @@ def main() -> int:
             v.p("Nenhum roteiro em roteiros/. Gere com: "
                 "python ancapsi.py roteiros")
             return 1
-        with roteiros.trava(roteiros.TRAVA_FILE) as livre:
+        with roteiros.trava(roteiros.PRODUCAO_FILE) as livre:
             if not livre:
-                v.p("O programa está gerando roteiros agora; tente depois.")
+                v.p("O programa está fazendo um vídeo agora; tente depois.")
                 return 1
             if args.acao == "teste":
                 return 0 if v.teste(arqs[0], args.motor or MOTORES_TESTE) \

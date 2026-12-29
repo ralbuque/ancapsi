@@ -59,7 +59,9 @@ O texto de cada transcrição e os links de referência ficam em `acervo/` (só 
 
 ## Roteiros diários por IA
 
-São 10 por dia, prontos às 6h, 10h, 12h, 13h, 15h, 17h, 18h, 19h, 20h e 21h de Brasília. Para cada horário, 30 minutos antes, o `roteiros.py` escolhe uma notícia do Visão Libertária, checa os fatos na internet, escreve, revisa e entrega o roteiro em `roteiros/AAAA-MM-DD/` e pelos canais de `ALERTS`. Nada é publicado.
+São 10 por dia, prontos às 6h, 10h, 12h, 13h, 15h, 17h, 18h, 19h, 20h e 21h de Brasília. Para cada horário, 30 minutos antes, o `roteiros.py` escolhe uma notícia do Visão Libertária, checa os fatos na internet, escreve, revisa e põe o roteiro na [página de revisão](#posts-no-x-e-página-de-revisão).
+
+**Nada é narrado, pago nem publicado antes de você aprovar.** Aprovado, o programa grava a voz, faz o vídeo e o envia ao YouTube já público, em uns 20 minutos, um vídeo por vez; se ele cair no meio, continua de onde parou. Dá para mudar o texto e o título antes. Se o áudio passar de 2min55s, o texto é encurtado e volta para você aprovar de novo. Sem decisão em 72 horas, o roteiro é descartado. A página precisa estar no ar: sem ela, nenhum roteiro é gerado.
 
 - Requer `python -m pip install anthropic` e `ANTHROPIC_API_KEY`.
 - Horários e tamanho: bloco `ROTEIROS` do `config.py` (`horarios`, `antecedencia` em minutos e `max_palavras`, o limite do texto falado). As linhas antigas `hora` e `quantidade` não valem mais.
@@ -69,7 +71,7 @@ São 10 por dia, prontos às 6h, 10h, 12h, 13h, 15h, 17h, 18h, 19h, 20h e 21h de
 
 ## Narração com o ElevenLabs
 
-Depois de cada roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/audio/`, nas vozes de `NARRACAO["usar"]` do `config.py`. Voz com `"genero": "f"` recebe o texto adaptado para narradora. Se a narração falhar, o roteiro continua entregue.
+Depois que você aprova o roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/audio/`. Voz com `"genero": "f"` recebe o texto adaptado para narradora, já na página de revisão.
 
 - Achar uma voz: `python narracao.py vozes feminina`. Copie o `voice_id` para o `config.py`.
 - Comparar vozes gastando pouco: `python narracao.py amostra`.
@@ -78,7 +80,7 @@ Depois de cada roteiro, o `narracao.py` gera o áudio em `roteiros/AAAA-MM-DD/au
 
 ## Vídeo com o avatar do HeyGen
 
-O `video.py` parte do áudio da narração e entrega o vídeo em `roteiros/AAAA-MM-DD/video/`. A Sibila aparece no gancho, na chamada, nas opiniões e no encerramento; logo depois da chamada, um balão sobre ela pede o like, sem parar a fala; no resto entram imagens ou a manchete, sempre com legendas. O vídeo é vertical (1080x1920) e sempre tem menos de 3 minutos, para entrar no YouTube como Short: narração acima de 175 s é encurtada e refeita sozinha e, se ainda passar, o vídeo não é feito. Só os trechos dela são cobrados pelo HeyGen (`fracao`, no bloco `VIDEO` do `config.py`).
+O `video.py` parte do áudio da narração e entrega o vídeo em `roteiros/AAAA-MM-DD/video/`. A Sibila aparece no gancho, na chamada, nas opiniões e no encerramento; logo depois da chamada, um balão sobre ela pede o like, sem parar a fala; no resto entram imagens ou a manchete, sempre com legendas. O vídeo é vertical (1080x1920) e sempre tem menos de 3 minutos, para entrar no YouTube como Short: narração acima de 175 s é encurtada antes, e o corte passa por você. Só os trechos dela são cobrados pelo HeyGen (`fracao`, no bloco `VIDEO` do `config.py`).
 
 A API do HeyGen tem saldo próprio, separado do plano do site. Chave e saldo: app.heygen.com/developers/api. Permissões da chave: assets, videos, avatars e account.
 
@@ -99,7 +101,7 @@ A montagem chama o `imagens.py`, que troca a manchete por uma imagem a cada 7 se
 
 ## Envio ao YouTube (canal de teste)
 
-O `envio.py` envia o vídeo pronto ao [@ancap_si](https://youtube.com/@ancap_si) como **não listado**, com título, descrição (fontes, créditos das imagens e aviso de IA) e thumbnail. Ele se recusa a enviar para qualquer outro canal e nunca deixa um vídeo público: isso você faz no YouTube Studio.
+O `envio.py` envia o vídeo pronto ao [@ancap_si](https://youtube.com/@ancap_si) com título, descrição (fontes, créditos das imagens e aviso de IA) e thumbnail. O roteiro aprovado na página de revisão sai **público**; o que for enviado pelos comandos abaixo entra como **não listado**. Ele se recusa a enviar para qualquer outro canal.
 
 Preparar, uma vez só, com a conta Google dona do canal:
 
@@ -114,14 +116,14 @@ Uso:
 - Ver título, descrição e thumbnail sem enviar: `python envio.py preparar 1`. Para mudar, edite o `--youtube.json` ou troque o `--capa.jpg`, na pasta `video/`.
 - Enviar: `python envio.py enviar 1`. Se cair no meio, rode de novo: continua de onde parou, sem duplicar.
 - Refez um vídeo já enviado: o programa avisa e mostra o comando para enviar a versão nova (`--de-novo`). A antiga continua no canal até você tirá-la do ar no Studio.
-- Fazer tudo sozinho todo dia, do roteiro ao envio: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo.
+- Para o roteiro aprovado virar vídeo sozinho: `"automatico": True` no bloco `VIDEO`. Isso gasta saldo do HeyGen a cada vídeo aprovado.
 
 ## Frida Luxemburgo, a segunda apresentadora
 
 Personagem de sátira: elogia o governo para criticá-lo. Vem desligada, e a Sibila continua com todos os horários.
 
 1. Copie o bloco `FRIDA` do `config.example.py` para o `config.py` e preencha `voice_id` (ElevenLabs) e `avatar_id` (HeyGen).
-2. Faça um vídeo de teste: `python ancapsi.py roteiros frida`. Funciona mesmo desligada. Sem `voice_id`, sai só o texto. Com `VIDEO["automatico"] = True`, ele segue até o YouTube, como não listado, e o avatar é cobrado.
+2. Faça um vídeo de teste: `python ancapsi.py roteiros frida`. Funciona mesmo desligada. O roteiro aparece na página de revisão; aprovado, vira vídeo público, e o avatar é cobrado.
 3. Se gostar, ponha os horários dela em `horarios` e mude `enabled` para `True`. Horário que também é da Sibila passa a ser da Frida.
 
 O aviso de sátira vai na descrição do YouTube e na legenda do Instagram e do TikTok; não aparece na tela. O tom sai de `REGRAS_FRIDA`, no `roteiros.py`, e do exemplo em `roteiros_frida.md`.
@@ -134,13 +136,13 @@ Usa as mesmas regras de texto da Sibila, que já são escritas na voz do Peter. 
 2. `avatar_id`: rode `python video.py avatares` e copie o ID que aparece ao lado do nome.
 3. `voice_id`: clone a sua voz no ElevenLabs, rode `python narracao.py vozes` e copie o ID.
 4. Ponha as fotos da capa em `fotos/peter/`: PNG com fundo transparente, com a expressão no nome (`indignada.png`, `seria.png`...).
-5. Faça um vídeo de teste: `python ancapsi.py roteiros peter`. Com `VIDEO["automatico"] = True`, ele segue até o YouTube, como não listado, e o avatar é cobrado.
+5. Faça um vídeo de teste: `python ancapsi.py roteiros peter`. O roteiro aparece na página de revisão; aprovado, vira vídeo público, e o avatar é cobrado.
 
 Para mudar os horários, edite `horarios` no bloco. Para devolvê-los à Sibila, `"enabled": False`.
 
 ## Vídeos da Sibila no Instagram, TikTok e X
 
-O `redes.py` publica no Instagram e no TikTok pela Ayrshare, em um perfil só do ANCAPSI, e no X direto. **Tornar o vídeo público no YouTube é o seu aval**: em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa (menos no X) e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
+O `redes.py` publica no Instagram e no TikTok pela Ayrshare, em um perfil só do ANCAPSI, e no X direto. Quando o vídeo está **público no YouTube**, em alguns minutos ele sai nas redes, com o título que estiver no YouTube, a capa (menos no X) e o rótulo de conteúdo feito com IA. Vale para os vídeos enviados ao YouTube depois de ligar isto, por até 7 dias. Sai o arquivo do servidor: cortes feitos no Studio não vão junto.
 
 1. O Instagram precisa ser conta profissional (Criador ou Empresa).
 2. Na Ayrshare, crie o perfil em **User Profiles**, troque para ele e conecte as contas do ANCAPSI em **Social Accounts**.
@@ -175,7 +177,7 @@ Preparar, uma vez só, no servidor:
    3. Login, antes de publicar: em **Zero Trust > Access controls > Applications**, **Create new application**, **Self-hosted and private**, **Add public hostname**. Escolha o domínio, com subdomínio e caminho vazios. Crie uma política com ação **Allow** que inclua só o seu e-mail e marque **One-time PIN**.
    4. Túnel: em **Networking > Tunnels**, **Create Tunnel**, escolha Windows. No servidor, instale o [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.msi) e rode o comando que a tela mostrar, em um Prompt de Comando aberto como administrador. O comando tem uma senha: não mande para ninguém.
    5. Endereço: abra o túnel, **Add route**, **Published application**. Subdomínio vazio, o mesmo domínio, e em **Service URL** ponha `http://127.0.0.1:8770`. Se ele reclamar que o registro já existe, apague em **DNS** o registro A, AAAA ou CNAME do domínio puro, só depois de confirmar que nenhum site o usa. Não mexa nos registros MX e TXT, que são do e-mail.
-   6. Erro 502 ao abrir a página: o programa está parado ou `POSTS["enabled"]` é `False`. Erro 1033: o cloudflared está parado.
+   6. Erro 502 ao abrir a página: o programa está parado, ou o bloco `REVISAO` está incompleto (veja o `log.txt`). Erro 1033: o cloudflared está parado.
 5. Preencha o bloco `REVISAO`: o endereço, `"https://ancapsuper.com"`; o seu e-mail; `aud`, que fica em **Zero Trust > Access controls > Applications**, no **Edit** da aplicação, em **Additional settings**; e `equipe`, que fica em **Zero Trust > Settings**, em **Team name and domain**: só o NOME de `NOME.cloudflareaccess.com`.
 6. Rode `python posts.py conferir`. Se estiver tudo certo, mude `POSTS["enabled"]` para `True` e reinicie o programa. O log mostra `[posts] LIGADO`.
 
