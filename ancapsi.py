@@ -2482,6 +2482,44 @@ def detect_roteiros() -> None:
         log(f"ERRO nos roteiros: {e}")
 
 
+_posts = None       # posts.Posts, quando ligado
+
+
+def start_posts() -> None:
+    """Posts de texto no X (posts.py) e a página em que o Ricardo os aprova
+    (revisao.py). Sem a página não há quem aprove, então nada é gerado."""
+    global _posts
+    try:
+        import posts
+        cfg = posts.configuracao()
+        if not cfg["enabled"]:
+            log("[posts] desligado")
+            return
+        if not ANTHROPIC_API_KEY:
+            raise ValueError("falta ANTHROPIC_API_KEY no config.py")
+        import revisao
+        pagina = revisao.configuracao()
+        srv = revisao.abrir(pagina, log)
+        threading.Thread(target=srv.serve_forever, daemon=True,
+                         name="revisao").start()
+        _posts = posts.Posts(cfg, ANTHROPIC_API_KEY, log, notify,
+                             CLOCK_UTC_OFFSET, pagina["endereco"])
+        threading.Thread(target=_posts.publicador, daemon=True,
+                         name="publicador").start()
+        log(f"[posts] LIGADO: {', '.join(posts.contas())} | revisão em "
+            f"{pagina['endereco']}")
+    except Exception as e:      # noqa: BLE001 — não impede a distribuição
+        log(f"ERRO nos posts: não liguei: {type(e).__name__}: {e}")
+
+
+def detect_posts() -> None:
+    try:
+        if _posts:
+            _posts.verificar()
+    except Exception as e:      # noqa: BLE001
+        log(f"ERRO nos posts: {type(e).__name__}: {e}")
+
+
 _redes_thread = None
 _redes_espera = 0.0
 
@@ -2811,6 +2849,7 @@ def watcher() -> None:
     while True:
         detect_roteiros()   # antes do resto: não depende do YouTube
         detect_redes()
+        detect_posts()
         try:
             if LIVE_ENABLED:
                 prepare_bumper()
@@ -3568,6 +3607,7 @@ def main() -> None:
                 f.write_text("\n", encoding="utf-8")
         threading.Thread(target=ticker_thread, daemon=True,
                          name="ticker").start()
+    start_posts()
     threading.Thread(target=worker, daemon=True, name="worker").start()
     threading.Thread(target=watcher, daemon=True, name="watcher").start()
     if short_repost_ok():

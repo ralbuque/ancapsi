@@ -1,20 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Publicação de vídeo no X pela API oficial (v2), sem intermediário.
+"""Publicação no X pela API oficial (v2), sem intermediário.
 
-Usado pelo redes.py. OAuth 2.0 (Authorization Code com PKCE): app criado a
-partir de 01/12/2026 não tem mais OAuth 1.0a, e o X desliga o 1.0a de todos em
+Usado pelo redes.py (vídeos) e pelo posts.py (textos, uma autorização por
+conta). OAuth 2.0 (Authorization Code com PKCE): app criado a partir de
+01/12/2026 não tem mais OAuth 1.0a, e o X desliga o 1.0a de todos em
 31/03/2027.
 
-A autorização é feita uma vez, com "python redes.py autorizar", e fica em
-x_token.json, só no servidor. O acesso dura 2 horas e é renovado sozinho. A
-chave de renovação só vale UMA vez: a nova é gravada antes de qualquer uso, e
-há uma trava para o programa e um comando manual não renovarem juntos.
+A autorização é feita uma vez, com "python redes.py autorizar" (ou "python
+posts.py autorizar CONTA"), e fica em um arquivo por conta, só
+no servidor. O acesso dura 2 horas e é renovado sozinho. A chave de renovação
+só vale UMA vez: a nova é gravada antes de qualquer uso, e há uma trava para o
+programa e um comando manual não renovarem juntos.
 """
 import base64
 import hashlib
 import html
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -31,7 +34,6 @@ ESCOPOS = "tweet.read tweet.write users.read media offline.access"
 PORTA = 8765
 VOLTA = f"http://127.0.0.1:{PORTA}/"    # igual, letra por letra, ao do console
 TOKEN_FILE = roteiros.BASE_DIR / "x_token.json"
-TRAVA_FILE = roteiros.BASE_DIR / "x_token.lock"
 PEDACO = 4 * 1024 * 1024        # o X aceita até 8 MB por pedaço
 ESPERA_PROCESSAR = 20 * 60
 ESPERAS_CONFERIR = (15, 45)     # segundos até o post aparecer na conta
@@ -69,13 +71,19 @@ def motivo(r) -> str:
 
 class ClienteX:
     def __init__(self, client_id: str, client_secret: str, conta: str,
-                 principal_id: str = "", avisar=print):
+                 principal_id: str = "", avisar=print,
+                 token_file: Path = None,
+                 comando: str = "python redes.py autorizar"):
         self.id = str(client_id or "").strip()
         self.segredo = str(client_secret or "").strip()
         self.conta = arroba(conta)
         self.principal_id = str(principal_id or "").strip()
         self.p = avisar
         self._recusado = ""
+        self.token_file = token_file or TOKEN_FILE
+        self.token_file.parent.mkdir(exist_ok=True)
+        self.trava_file = self.token_file.with_suffix(".lock")
+        self.comando = comando      # como autorizar esta conta
 
     # ---------------------------- AUTORIZAÇÃO --------------------------
 
@@ -83,7 +91,7 @@ class ClienteX:
         if not (self.id and self.segredo):
             raise ErroX("falta x_client_id ou x_client_secret no config.py")
         if not self.conta:
-            raise ErroX("falta o @ do X em REDES[\"contas\"], no config.py")
+            raise ErroX("falta o @ da conta do X na configuração")
 
     def _token(self, **dados) -> dict:
         import requests
@@ -109,26 +117,26 @@ class ClienteX:
              "refresh_token": r["refresh_token"],
              "vence": time.time() + int(r.get("expires_in", 7200)),
              "conta": conta, "conta_id": conta_id}
-        parte = TOKEN_FILE.with_suffix(".part")
+        parte = self.token_file.with_suffix(".part")
         parte.write_text(json.dumps(t), encoding="utf-8")
         os.chmod(parte, 0o600)
-        parte.replace(TOKEN_FILE)
+        parte.replace(self.token_file)
         return t
 
     def _guardado(self) -> dict:
         try:
-            t = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))
+            t = json.loads(self.token_file.read_text(encoding="utf-8"))
             t["refresh_token"], t["access_token"], t["vence"], t["conta"]
             return t
         except (OSError, ValueError, KeyError, TypeError):
-            raise ErroX("a conta do X ainda não foi autorizada. Rode: python "
-                        "redes.py autorizar")
+            raise ErroX(f"a conta @{self.conta} do X ainda não foi autorizada. "
+                        f"Rode: {self.comando}")
 
     def _conferir(self, conta: str, conta_id: str) -> None:
         if arroba(conta) != self.conta:
-            raise ErroX(f"a autorização é de @{conta}, mas os vídeos só podem "
-                        f"ir para @{self.conta}. Entre no X com a conta certa "
-                        "e rode: python redes.py autorizar")
+            raise ErroX(f"a autorização é de @{conta}, mas aqui só pode "
+                        f"sair em @{self.conta}. Entre no X com a conta certa "
+                        f"e rode: {self.comando}")
         if self.principal_id and conta_id == self.principal_id:
             raise ErroX(f"@{conta} é a conta do canal principal")
 
@@ -142,7 +150,7 @@ class ClienteX:
     def _acesso(self) -> str:
         self.conferir()
         for _ in range(60):
-            with roteiros.trava(TRAVA_FILE) as livre:
+            with roteiros.trava(self.trava_file) as livre:
                 if livre:
                     # lido de novo: outro comando pode ter acabado de renovar
                     t = self._guardado()
@@ -152,8 +160,8 @@ class ClienteX:
                             r = self._token(grant_type="refresh_token",
                                             refresh_token=t["refresh_token"])
                         except ErroX as e:
-                            raise ErroX(f"{e}. Se continuar, rode: python "
-                                        "redes.py autorizar")
+                            raise ErroX(f"{e}. Se continuar, rode: "
+                                        f"{self.comando}")
                         r.setdefault("refresh_token", t["refresh_token"])
                         t = self._gravar(r, t["conta"], t.get("conta_id", ""))
                     return t["access_token"]
@@ -177,7 +185,7 @@ class ClienteX:
             raise ErroX(f"não consegui ler a conta: {motivo(q)}")
         eu = q.json()["data"]
         self._conferir(eu["username"], eu["id"])    # errada: nada é gravado
-        with roteiros.trava(TRAVA_FILE) as livre:
+        with roteiros.trava(self.trava_file) as livre:
             if not livre:
                 raise ErroX("o programa está usando a autorização; tente de "
                             "novo")
@@ -227,7 +235,7 @@ class ClienteX:
             srv = ThreadingHTTPServer(("127.0.0.1", PORTA), Volta)
         except OSError:
             raise ErroX(f"a porta {PORTA} está ocupada; feche outro "
-                        "\"redes.py autorizar\" que esteja aberto")
+                        "\"autorizar\" que esteja aberto")
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         url = AUTORIZAR + "?" + urlencode({
             "response_type": "code", "client_id": self.id,
@@ -235,7 +243,7 @@ class ClienteX:
             "code_challenge": desafio, "code_challenge_method": "S256"})
         # print, e não log: isto não precisa ficar gravado
         print(f"\nAbra este endereço num navegador em que o X esteja com a "
-              f"conta @{self.conta}\n(não a do canal principal):\n\n{url}\n")
+              f"conta @{self.conta}:\n\n{url}\n")
         try:
             import webbrowser
             webbrowser.open(url)
@@ -327,11 +335,17 @@ class ClienteX:
         desde = time.gmtime(time.time() - segundos)
         achados = self._api(
             "GET", f"/users/{self._guardado()['conta_id']}/tweets", params={
-                "max_results": 50,
+                "max_results": 50, "tweet.fields": "note_tweet",
                 "start_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", desde)})
+        # o X troca & por &amp;, encurta os links e põe o do vídeo no fim; o
+        # texto inteiro de um post longo vem em note_tweet
+        comeco = re.split(r"https?://", texto)[0].strip()
+        if not comeco:
+            raise ErroX("post só com link: não dá para reconhecer na conta")
         for post in achados or []:
-            # o X troca & por &amp; e põe o link do vídeo no fim
-            if html.unescape(post.get("text", "")).startswith(texto):
+            inteiro = (post.get("note_tweet") or {}).get("text") or post.get(
+                "text", "")
+            if html.unescape(inteiro).startswith(comeco):
                 return self._feito(post["id"])
         return {}
 
@@ -352,8 +366,9 @@ class ClienteX:
                 return feito
         return {}
 
-    def postar(self, texto: str, midia: str) -> dict:
-        """Publica o vídeo, com o rótulo de feito com IA e sem capa: com
+    def postar(self, texto: str, midia: str = "") -> dict:
+        """Publica o texto; com mídia, põe o rótulo de feita com IA, que no X
+        vale só para imagem e vídeo. Vídeo vai sem capa: com
         "preview_media_id" o X respondeu 503 nas duas vezes. O X às vezes
         responde 503, tenha ou não publicado: antes de repetir, procura o
         post na conta. Sem conseguir conferir, levanta SemConfirmacao."""
@@ -362,6 +377,9 @@ class ClienteX:
         # para o X, a chave é garantia parcial: por isso também a conferência
         # na conta
         chave = secrets.token_hex(16)
+        corpo = {"text": texto}
+        if midia:
+            corpo.update(media={"media_ids": [midia]}, made_with_ai=True)
         for tentativa in range(1, 4):
             acesso = self._acesso()     # antes: aqui um erro ainda é seguro
             try:
@@ -369,8 +387,7 @@ class ClienteX:
                     f"{API}/tweets", timeout=120,
                     headers={"Authorization": f"Bearer {acesso}",
                              "Idempotency-Key": chave},
-                    json={"text": texto, "media": {"media_ids": [midia]},
-                          "made_with_ai": True})
+                    json=corpo)
             except requests.RequestException as e:
                 falha = f"sem conexão ({type(e).__name__})"
             else:

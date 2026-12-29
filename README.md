@@ -160,6 +160,29 @@ O limite é de 20 minutos por vídeo, mesmo sem Premium. Enquanto o X não estiv
 - Se uma rede falhar, chega um aviso e nada se repete sozinho. Veja se o vídeo saiu e rode `python redes.py publicar 1 --de-novo`: só repete onde não saiu. Com `--rede x`, só no X.
 - Só por comando: `"automatico": False` no bloco `REDES`.
 
+## Posts no X e página de revisão
+
+O `posts.py` escreve posts de texto para quatro contas do X (@ancapsu, @mundoemrevo, @palacioassombra e @ralbuque) nos horários de `contas/<conta>/config.json`. Cada post espera a sua decisão em uma página, no celular ou no computador: aprovar, editar ou reprovar. **Nada sai sem você aprovar**; aprovado, sai na hora. O que ficar 72 horas sem decisão é descartado, e dá para recuperar na aba Descartados.
+
+Preparar, uma vez só, no servidor:
+
+1. Instale o que falta: `python -m pip install "pyjwt[crypto]" pillow`.
+2. Copie os blocos `POSTS` e `REVISAO` do `config.example.py` para o `config.py`. Em `POSTS`, `openai_key` é para as charges e `x_bearer_token`, opcional, para os assuntos em alta. O app do X é o mesmo do bloco `REDES`.
+3. Ligue cada conta: `python posts.py autorizar ancapsu`, com o navegador aberto no X **na conta certa**. Repita com `mundoemrevo`, `palacioassombra` e `safesrc` (esta é a @ralbuque). Autorização da conta errada é recusada.
+4. Ponha a página na internet, em [one.dash.cloudflare.com](https://one.dash.cloudflare.com). O domínio precisa estar ativo na sua conta da Cloudflare.
+   1. Em **Get Started**, **Set up secure access to private apps from any browser**, escolha **Connect a private web application**.
+   2. Endereço `127.0.0.1`, protocolo HTTP, porta 8770. Escolha o domínio e o subdomínio `revisao`.
+   3. Na política de acesso, ponha só o seu e-mail.
+   4. Crie o túnel, escolha Windows e rode os comandos que aparecerem no servidor, em um Prompt de Comando aberto como administrador.
+5. Preencha o bloco `REVISAO`: o endereço; o seu e-mail; `aud`, que fica em **Zero Trust > Access controls > Applications**, no **Edit** da aplicação, em **Additional settings**; e `equipe`, que é o começo do endereço `NOME.cloudflareaccess.com` que aparece na tela de login.
+6. Rode `python posts.py conferir`. Se estiver tudo certo, mude `POSTS["enabled"]` para `True` e reinicie o programa. O log mostra `[posts] LIGADO`.
+
+Uso:
+
+- Ver um post sem pôr na fila: `python posts.py simular ancapsu`. Pôr um na fila agora: `python posts.py gerar ancapsu`. Os dois gastam a API do Claude.
+- Tom e assuntos: `contas/<conta>/prompt.md`. Horários e tamanho: `config.json`, na mesma pasta.
+- Item com erro: "Tentar de novo". Se o post pode ter saído, o programa procura na conta antes de publicar.
+
 ## Publicação automática no X (opcional)
 
 Com `X_ENABLED = True` no `config.py`, cada vídeo novo processado (já cortado e legendado) é postado no X com o título do vídeo. Requer `python -m pip install tweepy`.

@@ -1,0 +1,1121 @@
+{
+"posts": [
+{
+"id": "a748e8f0fd47be44",
+"data": "2026-10-01T01:07:01+00:00",
+"categoria": "supply-chain",
+"titulo": "101 Malicious npm Packages Add Developers' WhatsApp Accounts to Groups Without Consent",
+"fonte_url": "https://thehackernews.com/2026/09/101-malicious-npm-packages-add.html"
+},
+{
+"id": "b4409a570832e0f9",
+"data": "2026-10-01T22:15:59+00:00",
+"categoria": "incidente",
+"titulo": "Bitget Confirms Third-Party Zero-Day Behind $387.5 Million Cryptocurrency Theft",
+"fonte_url": "https://thehackernews.com/2026/10/bitget-confirms-third-party-zero-day.html"
+},
+{
+"id": "346b23ad75b1b976",
+"data": "2026-10-01T22:16:42+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "CISA Adds Exploited Cisco Catalyst SD-WAN Manager Auth Bypass to KEV",
+"fonte_url": "https://thehackernews.com/2026/10/cisa-adds-exploited-cisco-catalyst-sd.html",
+"cves": [
+"CVE-2026-76504"
+]
+},
+{
+"id": "1607ec8054fdfa90",
+"data": "2026-10-02T01:37:53+00:00",
+"categoria": "supply-chain",
+"titulo": "Re-Enabled GitHub Actions Expose Thousands of Repositories to Mini Shai-Hulud",
+"fonte_url": "https://socket.dev/blog/mini-shai-hulud-actions"
+},
+{
+"id": "da984ff8e8ff4eb9",
+"data": "2026-10-02T18:50:28+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Critical FortiMail Zero-Day Flaw Exploited in Attacks Allows Unauthenticated Arbitrary File Writes",
+"fonte_url": "https://thehackernews.com/2026/10/critical-fortimail-zero-day-flaw.html",
+"cves": [
+"CVE-2026-104286"
+]
+},
+{
+"id": "96dff7badeaa03a0",
+"data": "2026-10-03T11:23:37+00:00",
+"categoria": "pesquisa",
+"titulo": "Exposed GitHub Credentials: 543,699 Live Secrets Found",
+"fonte_url": "https://cybernews.com/security/github-exposed-credentials-contain-thousands-gemini-keys/"
+},
+{
+"id": "5ef20bc514671882",
+"data": "2026-10-03T11:22:54+00:00",
+"categoria": "ia-llm",
+"titulo": "GitLab Patches Critical 9.9 AI Gateway Flaw Allowing Command Execution on Self-Hosted Servers",
+"fonte_url": "https://thehackernews.com/2026/10/gitlab-patches-critical-self-hosted-ai.html",
+"cves": [
+"CVE-2026-90970"
+]
+},
+{
+"id": "47b09b725eb306f1",
+"data": "2026-10-03T19:50:26+00:00",
+"categoria": "ia-llm",
+"titulo": "Look, Don't Load: Model Inspection in Unsloth Studio Leads to Critical Arbitrary Code Execution",
+"fonte_url": "https://www.pillar.security/blog/look-dont-load-model-inspection-in-unsloth-studio-leads-to-critical-arbitrary-code-execution"
+},
+{
+"id": "9e6c7c1fe6e53c79",
+"data": "2026-10-03T19:50:08+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "DIVD says Zammad zero-days enabled AI-driven network breach",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/divd-says-zammad-zero-days-enabled-ai-driven-network-breach/",
+"cves": [
+"CVE-2026-102489",
+"CVE-2026-102490"
+]
+},
+{
+"id": "dcd4b62c704ac0a9",
+"data": "2026-10-04T11:24:35+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "WordPress Backdoor Rebuilds Itself After Cleanup Using Files, Database, and Shared Memory",
+"fonte_url": "https://thehackernews.com/2026/10/wordpress-backdoor-rebuilds-itself.html",
+"cves": [
+"CVE-2026-1581"
+]
+},
+{
+"id": "d47f287039294d5d",
+"data": "2026-10-05T22:59:53+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Citrix patches NetScaler SAML zero-day exploited in attacks",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/citrix-patches-netscaler-saml-zero-day-exploited-in-attacks/",
+"cves": [
+"CVE-2026-88779"
+]
+},
+{
+"id": "00cd8ad7dcd1558b",
+"data": "2026-10-06T10:33:53+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Attackers Target Rejetto HFS Flaw That Enables Admin Session Forgery and RCE",
+"fonte_url": "https://thehackernews.com/2026/10/attackers-target-rejetto-hfs-flaw-that.html",
+"cves": [
+"CVE-2026-61500"
+]
+},
+{
+"id": "f57b4be0b51a470e",
+"data": "2026-10-06T17:12:31+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Critical Atlassian Flaw Lets Unauthenticated Attackers Read Known Files Across 8 Products",
+"fonte_url": "https://thehackernews.com/2026/10/critical-atlassian-flaw-lets.html",
+"cves": [
+"CVE-2026-21589"
+]
+},
+{
+"id": "66a8e352cb8ae856",
+"data": "2026-10-06T22:33:02+00:00",
+"categoria": "ia-llm",
+"titulo": "GitHub Copilot CLI vulnerability: Cryptographic Context Injection steals developer secrets",
+"fonte_url": "https://adversa.ai/blog/cryptographic-context-injection-github-copilot/"
+},
+{
+"id": "4d160aba1a13f600",
+"data": "2026-10-07T21:45:37+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Unpatched Critical LMCache Flaw Lets Unauthenticated Attackers Run Code Remotely",
+"fonte_url": "https://thehackernews.com/2026/10/unpatched-critical-lmcache-flaw-lets.html",
+"cves": [
+"CVE-2026-105192"
+]
+},
+{
+"id": "39f490a9561dabbd",
+"data": "2026-10-08T07:01:04+00:00",
+"categoria": "supply-chain",
+"titulo": "Eight Malicious npm Packages Downloaded 40,767 Times Deliver Overlord RAT and Stealer",
+"fonte_url": "https://thehackernews.com/2026/10/eight-malicious-npm-packages-downloaded.html"
+},
+{
+"id": "8c2789085563f082",
+"data": "2026-10-08T20:34:55+00:00",
+"categoria": "supply-chain",
+"titulo": "Tensorlake npm Package Compromised to Spread Shai-Hulud Worm and Steal Developer Secrets",
+"fonte_url": "https://cybersecuritynews.com/tensorlake-npm-package/"
+},
+{
+"id": "8ecab62cfca3a1a3",
+"data": "2026-10-09T07:29:28+00:00",
+"categoria": "supply-chain",
+"titulo": "Q3 2026 Open Source Malware Index: When Compromise Compounds",
+"fonte_url": "https://www.sonatype.com/blog/q3-2026-open-source-malware-index-when-compromise-compounds"
+},
+{
+"id": "26051426ffd56ea1",
+"data": "2026-10-10T05:36:21+00:00",
+"categoria": "supply-chain",
+"titulo": "New GhostAction Wave Hits Hundreds of Repos, Expanding Beyond CI/CD Secrets to Cloud Credentials",
+"fonte_url": "https://socket.dev/blog/ghostaction-cloud-credentials"
+},
+{
+"id": "d96e6fa992364d21",
+"data": "2026-10-10T05:36:43+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Flax Typhoon Exploits Five Flaws as CISA Sets October 11 Deadline for Federal Agencies",
+"fonte_url": "https://thehackernews.com/2026/10/flax-typhoon-exploits-five-flaws-as.html",
+"cves": [
+"CVE-2016-3081",
+"CVE-2023-22894"
+]
+},
+{
+"id": "b8e2f39fd1297ab6",
+"data": "2026-10-10T06:21:05+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Researchers Publish Working Exploit for Pre-Auth AnyDesk Linux Flaw That Gives Root Access",
+"fonte_url": "https://thehackernews.com/2026/10/researchers-publish-working-exploit-for.html"
+},
+{
+"id": "efd24bc6b14734d0",
+"data": "2026-10-11T08:05:14+00:00",
+"categoria": "ia-llm",
+"titulo": "Anthropic Cuts Live Internet Access for Internal AI Tests After Claude Exploits Injection Flaws",
+"fonte_url": "https://thehackernews.com/2026/10/anthropic-cuts-live-internet-access-for.html"
+},
+{
+"id": "6df49761e69e4df8",
+"data": "2026-10-11T08:04:52+00:00",
+"categoria": "ferramentas-padroes",
+"titulo": "Anthropic Launches Free AI Vulnerability Scanner for Open-Source Projects",
+"fonte_url": "https://thehackernews.com/2026/10/anthropic-launches-free-ai.html"
+},
+{
+"id": "62c1a5054b2b764a",
+"data": "2026-10-11T20:17:53+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Citrix gives NetScaler admins another critical reason to patch",
+"fonte_url": "https://www.theregister.com/security/2026/10/09/citrix-gives-netscaler-admins-another-critical-reason-to-patch/5302212",
+"cves": [
+"CVE-2026-107406"
+]
+},
+{
+"id": "50d3900652532023",
+"data": "2026-10-13T01:22:13+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Ransomware Actors Exploiting Palo Alto GlobalProtect Flaw for Stealthy VPN Access",
+"fonte_url": "https://cybersecuritynews.com/palo-alto-globalprotect-flaw-vpn-access",
+"cves": [
+"CVE-2026-0257"
+]
+},
+{
+"id": "c4a9d1923be6f996",
+"data": "2026-10-13T01:22:38+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "GitLab warns of max severity code execution vulnerability",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/gitlab-warns-of-max-severity-rce-flaw-in-regex-compiler-engine/",
+"cves": [
+"CVE-2026-97229"
+]
+},
+{
+"id": "60f6b4ed50af3dc8",
+"data": "2026-10-13T19:10:04+00:00",
+"categoria": "supply-chain",
+"titulo": "npm Trusted Publishing flaw exposed 1,500+ npm packages to takeover",
+"fonte_url": "https://www.helpnetsecurity.com/2026/10/13/slugfest-npm-trusted-publishing-flaw/"
+},
+{
+"id": "3e1be4608ce99e8e",
+"data": "2026-10-15T06:17:45+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "SAP warns of maximum severity OAuth2 SSRF security flaw",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/sap-warns-of-maximum-severity-oauth2-ssrf-security-flaw/",
+"cves": [
+"CVE-2026-89111"
+]
+},
+{
+"id": "0dd6c306a985f25e",
+"data": "2026-10-15T06:18:04+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Security update available for Adobe ColdFusion (APSB26-144)",
+"fonte_url": "https://www.adobe.com/trust/security/products/coldfusion/apsb26-144.html",
+"cves": [
+"CVE-2026-105899",
+"CVE-2026-106622"
+]
+},
+{
+"id": "494354fb8ea0cd02",
+"data": "2026-10-15T06:18:29+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Microsoft October 2026 Patch Tuesday fixes 1,411 flaws, 3 zero-days",
+"fonte_url": "https://www.bleepingcomputer.com/news/microsoft/microsoft-october-2026-patch-tuesday-fixes-1-411-flaws-3-zero-days/",
+"cves": [
+"CVE-2026-108398",
+"CVE-2026-92707"
+]
+},
+{
+"id": "5263188b31ce2c93",
+"data": "2026-10-15T19:14:13+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Next.js Ships Out-of-Band Patch for Two Critical RCE Flaws in Caching and SVG Processing",
+"fonte_url": "https://thehackernews.com/2026/10/nextjs-ships-out-of-band-patch-for-two.html",
+"cves": [
+"CVE-2026-96889"
+]
+},
+{
+"id": "43828a09caae0630",
+"data": "2026-10-17T03:59:20+00:00",
+"categoria": "ia-llm",
+"titulo": "Langflow's Critical Authenticated RCE Flaw Targeted in 1,423 Honeypot Exploit Attempts",
+"fonte_url": "https://thehackernews.com/2026/10/langflows-critical-authenticated-rce.html",
+"cves": [
+"CVE-2026-105740"
+]
+},
+{
+"id": "461b659e72090619",
+"data": "2026-10-17T03:58:59+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Drupal core - Critical - Remote code execution - SA-CORE-2026-014",
+"fonte_url": "https://www.drupal.org/sa-core-2026-014",
+"cves": [
+"CVE-2026-108097"
+]
+},
+{
+"id": "871699ef85217136",
+"data": "2026-10-17T03:58:40+00:00",
+"categoria": "supply-chain",
+"titulo": "GhostAction Compromises About 1,900 GitHub Accounts, Targets Over 30,000 Repositories",
+"fonte_url": "https://thehackernews.com/2026/10/ghostaction-compromises-about-1900.html"
+},
+{
+"id": "219fd9eab491daf6",
+"data": "2026-10-19T09:00:41+00:00",
+"categoria": "supply-chain",
+"titulo": "MALFEX npm Package 'imgdecode' Hides Shellcode Loader in Windows Native Addon",
+"fonte_url": "https://thehackernews.com/2026/10/malfex-npm-package-imgdecode-hides.html"
+},
+{
+"id": "f499d4974f148f6a",
+"data": "2026-10-20T20:01:58+00:00",
+"categoria": "incidente",
+"titulo": "ConnectWise suspends Cloud Backup service after attackers abuse its Microsoft 365 access",
+"fonte_url": "https://helpnetsecurity.com/2026/10/19/connectwise-cloud-backup-suspended-security-incident"
+},
+{
+"id": "2b433345de9bc12f",
+"data": "2026-10-20T20:03:06+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Hackers Exploit Plex2Shell Flaws to Install Crypto Miners and Linux Proxy Backdoor",
+"fonte_url": "https://thehackernews.com/2026/10/hackers-exploit-plex2shell-flaws-to.html",
+"cves": [
+"CVE-2026-96656",
+"CVE-2026-96654",
+"CVE-2026-96651"
+]
+},
+{
+"id": "ed940cd024f67276",
+"data": "2026-10-20T20:03:29+00:00",
+"categoria": "incidente",
+"titulo": "Hackers hit AI coding tool OpenCode, running up charges on users' AI accounts",
+"fonte_url": "https://techcrunch.com/2026/10/19/hackers-hit-ai-coding-tool-opencode-running-up-charges-on-users-ai-accounts/"
+},
+{
+"id": "96ee34b97c13119c",
+"data": "2026-10-21T07:39:25+00:00",
+"categoria": "supply-chain",
+"titulo": "WordPress SEO plugin Rank Math compromised to backdoor websites",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/wordpress-seo-plugin-rank-math-compromised-to-backdoor-websites/"
+},
+{
+"id": "f0af01c82990758a",
+"data": "2026-10-22T01:02:27+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "PHP ships emergency patches for critical PHP2Shell flaws",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/php-ships-emergency-patches-for-critical-php2shell-flaws/",
+"cves": [
+"CVE-2026-109618",
+"CVE-2026-109619"
+]
+},
+{
+"id": "19cbeb31af6c20c7",
+"data": "2026-10-22T01:02:49+00:00",
+"categoria": "supply-chain",
+"titulo": "Compromised LiteLLM 1.107.0 on PyPI Ships a Credential Stealer and Code Loader",
+"fonte_url": "https://www.mend.io/blog/litellm-1-107-0-compromised/"
+},
+{
+"id": "bbf97f325e360f67",
+"data": "2026-10-24T23:02:48+00:00",
+"categoria": "ia-llm",
+"titulo": "Open and Shut: Remote Code Execution in opencode via MCP OAuth",
+"fonte_url": "https://www.pillar.security/blog/open-and-shut-remote-code-execution-in-opencode-via-mcp-oauth"
+},
+{
+"id": "4681e139a804e148",
+"data": "2026-10-23T19:57:46+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "Node.js Brotli Decoder Bug Could Allow Remote Code Execution in All Supported Versions",
+"fonte_url": "https://thehackernews.com/2026/10/nodejs-brotli-decoder-bug-could-allow.html",
+"cves": [
+"CVE-2026-111497"
+]
+},
+{
+"id": "bed56c13d48af73f",
+"data": "2026-10-23T19:58:09+00:00",
+"categoria": "incidente",
+"titulo": "Railway warns devs to rotate secrets after potential breach",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/railway-warns-devs-to-rotate-secrets-after-potential-breach/"
+},
+{
+"id": "bf05eaf5932d4d76",
+"data": "2026-10-24T23:01:51+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "CISA KEV Flags CVE-2026-110447: Patch Nextcloud Built-in Collabora CODE Command Injection",
+"fonte_url": "https://windowsforum.com/news/cisa-kev-flags-cve-2026-110447-patch-nextcloud-built-in-collabora-code-command-injection.449798",
+"cves": [
+"CVE-2026-110447"
+]
+},
+{
+"id": "df88cf6105694381",
+"data": "2026-10-24T23:02:09+00:00",
+"categoria": "supply-chain",
+"titulo": "Mozilla, Google, Apple block compromised eMudhra CA certificates",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/mozilla-google-apple-block-compromised-emudhra-ca-certificates/"
+},
+{
+"id": "43513002b0c380e9",
+"data": "2026-10-24T23:02:30+00:00",
+"categoria": "ia-llm",
+"titulo": "Critical x402 SDK Flaw Could Let Malicious APIs Drain AI Agents' Token Balances",
+"fonte_url": "https://thehackernews.com/2026/10/critical-x402-sdk-flaw-could-let.html"
+},
+{
+"id": "d3e6fb1a3911b1e6",
+"data": "2026-10-25T18:03:57+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "PHP Warns of Another Unpatched RCE Risk Two Days After Emergency PHP2Shell Patches",
+"fonte_url": "https://thehackernews.com/2026/10/urgent-php-warns-of-another-unpatched.html",
+"cves": [
+"CVE-2026-115560"
+]
+},
+{
+"id": "009ad7638ebba9b8",
+"data": "2026-10-27T00:00:19+00:00",
+"categoria": "vulnerabilidade",
+"titulo": "CVE-2026-115893: Wasmtime is a runtime for WebAssembly…",
+"fonte_url": "https://www.strix.ai/cve/CVE-2026-115893",
+"cves": [
+"CVE-2026-115893"
+]
+},
+{
+"id": "63f16ca1b1ad1c49",
+"data": "2026-10-27T02:22:19+00:00",
+"categoria": "ia-llm",
+"tema_chave": "agents-md-downloads-codex-function-color",
+"titulo": "Malicious File in Downloads Folder Tries to Trick AI Coding Agent Into Installing Malware",
+"fonte_url": "https://thehackernews.com/2026/10/malicious-file-in-downloads-folder.html"
+},
+{
+"id": "90c1f80a927a5f9e",
+"data": "2026-10-28T11:01:08+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "oracle-ebs-sqli-rce-cve-2026-101767",
+"titulo": "Hackers Start Probing Fresh Oracle EBS Vulnerability",
+"fonte_url": "https://www.securityweek.com/hackers-start-probing-fresh-oracle-ebs-vulnerability/",
+"cves": [
+"CVE-2026-101767"
+]
+},
+{
+"id": "e3072f59757e8d50",
+"data": "2026-10-28T23:08:40+00:00",
+"categoria": "supply-chain",
+"tema_chave": "42-repos-github-hooks-ia-npm-worm",
+"titulo": "Attackers compromised 42 GitHub repositories by using files too large to be searched",
+"fonte_url": "https://www.infoworld.com/article/4241474/attackers-compromised-42-github-repositories-by-using-files-too-large-to-be-searched.html"
+},
+{
+"id": "193f5a35878b3318",
+"data": "2026-10-29T16:02:20+00:00",
+"categoria": "ferramentas-padroes",
+"tema_chave": "github-npm-package-firewall-preview",
+"titulo": "GitHub Launches npm Firewall to Block Malicious Packages Before Installation",
+"fonte_url": "https://thehackernews.com/2026/10/github-launches-npm-firewall-to-block.html"
+},
+{
+"id": "24f9ac3c822105c4",
+"data": "2026-10-30T14:02:37+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "fragnesia-linux-kev-php2shell-chain",
+"titulo": "CISA warns of Fragnesia Linux flaw chained in PHP2Shell attacks",
+"fonte_url": "https://bleepingcomputer.com/news/security/cisa-warns-of-fragnesia-linux-flaw-chained-in-php2shell-attacks",
+"cves": [
+"CVE-2026-46300"
+]
+},
+{
+"id": "31191d9e5f2a0c5d",
+"data": "2026-10-31T02:18:38+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "gitlab-cicd-regex-cve-2026-97229-kev",
+"titulo": "CISA says max severity GitLab flaw now exploited in the wild",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/hackers-now-exploiting-max-severity-gitlab-flaw-in-attacks/",
+"cves": [
+"CVE-2026-97229"
+]
+},
+{
+"id": "ca28b402f771f3f4",
+"data": "2026-10-31T22:40:03+00:00",
+"categoria": "incidente",
+"tema_chave": "northflank-breach-ai-api-keys",
+"titulo": "Northflank security breach leads to abuse of customers' AI API keys",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/northflank-security-breach-leads-to-abuse-of-customers-ai-api-keys/"
+},
+{
+"id": "bc4258f9677bca1e",
+"data": "2026-11-02T02:45:53+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "drupal-commerce-core-cve-2026-118539",
+"titulo": "Hackers Actively Exploit Highly Critical Drupal Commerce Core Authorization Bypass Flaw",
+"fonte_url": "https://thehackernews.com/2026/10/hackers-actively-exploit-highly.html",
+"cves": [
+"CVE-2026-118539"
+]
+},
+{
+"id": "5621acfb0e5a1d8b",
+"data": "2026-11-03T02:30:27+00:00",
+"categoria": "supply-chain",
+"tema_chave": "cursor-marketplace-claude-code-extension-ssh-backdoor",
+"titulo": "Malicious Claude Code Extension Served in Cursor Supply Chain Attack",
+"fonte_url": "https://www.securityweek.com/malicious-claude-code-extension-served-in-cursor-supply-chain-attack/"
+},
+{
+"id": "27b4dfcb9e6837bd",
+"data": "2026-11-03T17:58:07+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "btcpay-server-hot-wallet-drain-2-4-7",
+"titulo": "BTCPay Server warns of hot wallet crypto thefts on outdated instances",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/btcpay-server-warns-of-hot-wallet-thefts-targeting-outdated-instances/"
+},
+{
+"id": "a3d07424bed86123",
+"data": "2026-11-03T23:14:56+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "wordpress-core-toctou-cve-2026-119977-kev",
+"titulo": "CISA Adds One Known Exploited Vulnerability to Catalog",
+"fonte_url": "https://www.cisa.gov/news-events/alerts/2026/11/03/cisa-adds-one-known-exploited-vulnerability-catalog",
+"cves": [
+"CVE-2026-119977"
+]
+},
+{
+"id": "f72f567cab23b3cb",
+"data": "2026-11-04T18:36:04+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "apt-mitm-package-swap-cve-2026-109518",
+"titulo": "Debian and Ubuntu APT Flaw Lets MitM Attackers Swap Verified Packages and Run Code as Root",
+"fonte_url": "https://thehackernews.com/2026/11/debian-and-ubuntu-apt-flaw-lets-mitm.html",
+"cves": [
+"CVE-2026-109518"
+]
+},
+{
+"id": "74b56641576a8d0c",
+"data": "2026-11-04T23:57:15+00:00",
+"categoria": "supply-chain",
+"tema_chave": "polinrider-npm-ethereum-c2",
+"titulo": "PolinRider Returns: Hijacked npm Packages Use Ethereum Blockchain to Conceal Malware Infrastructure",
+"fonte_url": "https://www.ox.security/blog/polinrider-returns-hijacked-npm-packages-use-ethereum-blockchain-to-conceal-malware-infrastructure/"
+},
+{
+"id": "26e0752a4b665142",
+"data": "2026-11-06T01:50:11+00:00",
+"categoria": "ferramentas-padroes",
+"tema_chave": "vercel-dbsc-security-review",
+"titulo": "Vercel ties login sessions to devices, rolls out AI security reviews in public beta",
+"fonte_url": "https://www.helpnetsecurity.com/2026/11/05/vercel-security-review-session-hijacking/"
+},
+{
+"id": "18d5096720ddb16f",
+"data": "2026-11-07T01:50:54+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "openssh-sshole-alpine-musl-cve-2026-123158",
+"titulo": "OpenSSH flaw exploited in the wild just hours after disclosure (CVE-2026-123158)",
+"fonte_url": "https://www.helpnetsecurity.com/2026/11/06/openssh-sshole-cve-2026-123158-exploitation/",
+"cves": [
+"CVE-2026-123158"
+]
+},
+{
+"id": "d347e9d18200114f",
+"data": "2026-11-10T21:52:39+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "gpustack-auth-bypass-cve-2026-102895-kev",
+"titulo": "U.S. CISA adds IBM, SignalWire FreeSwitch, OpenSSH, and GPUStack flaws to its Known Exploited Vulnerabilities catalog",
+"fonte_url": "https://securityaffairs.com/202813/hacking/u-s-cisa-adds-ibm-signalwire-freeswitch-openssh-and-gpustack-flaws-to-its-known-exploited-vulnerabilities-catalog.html",
+"cves": [
+"CVE-2026-102895"
+]
+},
+{
+"id": "653af1341cdbd865",
+"data": "2026-11-11T01:52:58+00:00",
+"categoria": "supply-chain",
+"tema_chave": "ethersphere-bee-js-13-3-0-npm-compromise",
+"titulo": "@ethersphere/bee-js 13.3.0 Compromised",
+"fonte_url": "https://www.stepsecurity.io/blog/ethersphere-bee-js-13-3-0-compromise"
+},
+{
+"id": "5d73eb52bcf668c3",
+"data": "2026-11-11T17:19:39+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "xen-orchestra-auth-bypass-vsa-2026-062",
+"titulo": "Critical Xen Orchestra auth bypass flaw exploited to hijack VM servers",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/critical-xen-orchestra-auth-bypass-flaw-exploited-to-hijack-vm-servers/"
+},
+{
+"id": "3f7cf41dc222a6e7",
+"data": "2026-11-11T23:35:41+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "react-rsc-rce-cve-2026-126187",
+"titulo": "React: Unauthenticated Remote Code Execution in React Server Components · CVE-2026-126187 · GitHub Advisory Database",
+"fonte_url": "https://github.com/advisories/GHSA-xqc2-xf4c-x3h3",
+"cves": [
+"CVE-2026-126187"
+]
+},
+{
+"id": "b1fc427f51ef7a02",
+"data": "2026-11-12T13:02:23+00:00",
+"categoria": "supply-chain",
+"tema_chave": "github-4837-contas-ci-secret-stealer",
+"titulo": "Attacker Used 4,837 Hijacked GitHub Accounts to Run a CI Secret Stealer in 1,806+ Repositories",
+"fonte_url": "https://thehackernews.com/2026/11/4837-hijacked-github-accounts-ran-ci.html"
+},
+{
+"id": "f0fc30384fec2ecc",
+"data": "2026-11-13T01:31:50+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "git-2-56-1-recursive-clone-cve-2026-111760",
+"titulo": "Git security vulnerabilities announced",
+"fonte_url": "https://github.blog/open-source/git/git-security-vulnerabilities-announced-7/",
+"cves": [
+"CVE-2026-111760",
+"CVE-2026-113408",
+"CVE-2026-114469",
+"CVE-2026-114466"
+]
+},
+{
+"id": "749cd79bf9b6b051",
+"data": "2026-11-13T17:08:39+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "chrome-xml-uaf-cve-2026-125350-kev",
+"titulo": "Google Issues Chrome Security Update for Eighth Actively Exploited Zero-Day of 2026",
+"fonte_url": "https://thehackernews.com/2026/11/google-issues-chrome-security-update.html",
+"cves": [
+"CVE-2026-125350"
+]
+},
+{
+"id": "e577b898eca3316f",
+"data": "2026-11-14T20:51:16+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "unrealircd-cmd-injection-cve-2026-114713-kev",
+"titulo": "Attackers Exploit UnrealIRCd Flaw That Enables Server-Level Command Injection",
+"fonte_url": "https://thehackernews.com/2026/11/attackers-exploit-unrealircd-flaw-that.html",
+"cves": [
+"CVE-2026-114713"
+]
+},
+{
+"id": "9dcd72fc5fcb7680",
+"data": "2026-11-15T20:36:30+00:00",
+"categoria": "ia-llm",
+"tema_chave": "artex-ai-agents-llm-key-theft",
+"titulo": "Amazon Threat Intelligence observes threat actors running cybercrime campaigns with ARTEX AI agents",
+"fonte_url": "https://aws.amazon.com/blogs/security/amazon-threat-intelligence-observes-threat-actors-running-cybercrime-campaigns-with-artex-ai-agents/"
+},
+{
+"id": "b3145b7236f4b2dd",
+"data": "2026-11-18T00:55:06+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "puppet-enterprise-deserialization-cve-2026-115731-kev",
+"titulo": "CISA Adds One Known Exploited Vulnerability to Catalog",
+"fonte_url": "https://www.cisa.gov/news-events/alerts/2026/11/17/cisa-adds-one-known-exploited-vulnerability-catalog",
+"cves": [
+"CVE-2026-115731"
+]
+},
+{
+"id": "5966ac56e61b79d5",
+"data": "2026-11-18T17:37:04+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "java4shell-cve-2026-114938-base64-avx512",
+"titulo": "Java4Shell Flaw (CVE-2026-114938) Enables Pre-Auth RCE in Jira, Jenkins, Keycloak and More",
+"fonte_url": "https://thehackernews.com/2026/11/java4shell-cve-2026-114938-enables-pre.html",
+"cves": [
+"CVE-2026-114938"
+]
+},
+{
+"id": "533b590042a01508",
+"data": "2026-11-18T23:37:09+00:00",
+"categoria": "supply-chain",
+"tema_chave": "microsoft-agent-framework-pypi-pth-stealer",
+"titulo": "Attackers Compromise Microsoft's Agent Framework PyPI Package to Steal Cloud Credentials",
+"fonte_url": "https://thehackernews.com/2026/11/attackers-compromise-microsofts-agent.html"
+},
+{
+"id": "4e0158b4b916b6d0",
+"data": "2026-11-19T13:57:21+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "apache-axis-cve-2026-90436-kev-confluence",
+"titulo": "Rapid7 Detected Exploitation of CVE-2026-90436 against Atlassian Confluence Data Center, N-able N-central also Exploited",
+"fonte_url": "https://www.rapid7.com/blog/post/etr-rapid7-detected-exploitation-of-cve-2026-90436-against-atlassian-confluence-data-center-n-able-n-central-also-exploited/",
+"cves": [
+"CVE-2026-90436"
+]
+},
+{
+"id": "dcfa8134ceac9ad3",
+"data": "2026-11-19T22:06:54+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "php-nov-2026-release-cve-2026-115560-session-rce",
+"titulo": "PHP Fixes 7 Critical Flaws, Including Bugs That Could Allow Remote Code Execution",
+"fonte_url": "https://thehackernews.com/2026/11/php-fixes-7-critical-flaws-including.html",
+"cves": [
+"CVE-2026-115560"
+]
+},
+{
+"id": "853630cfa180220e",
+"data": "2026-11-20T11:58:56+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "nginx2root-cve-2026-123007",
+"titulo": "NGINX2Root: F5 patches five critical NGINX vulnerabilities",
+"fonte_url": "https://www.helpnetsecurity.com/2026/11/19/nginx2root-nginx-vulnerabilities/",
+"cves": [
+"CVE-2026-123007",
+"CVE-2026-123633",
+"CVE-2026-123634",
+"CVE-2026-121810",
+"CVE-2026-113425"
+]
+},
+{
+"id": "41ae958e33cefae6",
+"data": "2026-11-21T16:25:25+00:00",
+"categoria": "ia-llm",
+"tema_chave": "litellm-cve-2026-40217-kev-llmjacking",
+"titulo": "CISA adds four critical vulnerabilities to known exploited catalog",
+"fonte_url": "https://scworld.com/brief/cisa-adds-four-critical-vulnerabilities-to-known-exploited-catalog",
+"cves": [
+"CVE-2026-40217"
+]
+},
+{
+"id": "6ec0dce548ff06fe",
+"data": "2026-11-21T21:48:33+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "apache-roller-xmlrpc-deserialization-cve-2026-129448",
+"titulo": "Critical Apache Roller RCE Flaw Under Active Exploitation, No Authentication Required",
+"fonte_url": "https://thehackernews.com/2026/11/critical-apache-roller-rce-flaw-under.html",
+"cves": [
+"CVE-2026-129448",
+"CVE-2026-82384"
+]
+},
+{
+"id": "09e623a73bc99aa5",
+"data": "2026-11-22T02:08:24+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "vmware-vcenter-cve-2026-123890-vmsa-2026-0009",
+"titulo": "VMware vCenter: Critical Vulnerability CVE-2026-123890 Actively Exploited Since September – Broadcom Releases Emergency Patches",
+"fonte_url": "https://www.igorslab.de/en/vmware-vcenter-critical-vulnerability-cve-2026-123890-actively-exploited-since-september-broadcom-releases-emergency-patches/",
+"cves": [
+"CVE-2026-123890"
+]
+},
+{
+"id": "4f307b8ca0931b80",
+"data": "2026-11-24T01:15:44+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "idunno-anticsrf-aspnet-deserialization-cve-2026-131914",
+"titulo": "Hackers Actively Exploit Critical ASP.NET Vulnerability to Execute Remote Code and Compromise Web Servers",
+"fonte_url": "https://gbhackers.com/hackers-actively-exploit-critical-asp-net-vulnerability/",
+"cves": [
+"CVE-2026-131914"
+]
+},
+{
+"id": "0a5f02602f74fed5",
+"data": "2026-11-25T15:00:38+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "drupal-core-installer-rce-cve-2026-132165-kev",
+"titulo": "Drupal Flaw Found by Anthropic Scanner Exploited in Attacks",
+"fonte_url": "https://www.securityweek.com/drupal-flaw-found-by-anthropic-scanner-exploited-in-attacks/",
+"cves": [
+"CVE-2026-132165"
+]
+},
+{
+"id": "3fee6348fd6fbfb2",
+"data": "2026-11-28T18:19:59+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "cisa-kev-geoserver-cve-2026-129243-drupal-cve-2026-136716",
+"titulo": "CISA Adds Three Known Exploited Vulnerabilities to Catalog",
+"fonte_url": "https://www.cisa.gov/news-events/alerts/2026/11/27/cisa-adds-three-known-exploited-vulnerabilities-catalog",
+"cves": [
+"CVE-2026-120705",
+"CVE-2026-129243",
+"CVE-2026-136716"
+]
+},
+{
+"id": "f83da7c4622ea279",
+"data": "2026-11-29T16:26:32+00:00",
+"categoria": "supply-chain",
+"tema_chave": "pnpm-otp-npm-token-leak-12-23-11-29",
+"titulo": "This Week in Package Management: 28 November 2026",
+"fonte_url": "https://nesbitt.io/2026/11/28/this-week-in-package-management.html"
+},
+{
+"id": "6273758b71d45d69",
+"data": "2026-12-02T03:41:07+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "rejetto-hfs-math-random-cve-2026-61500-kev",
+"titulo": "CISA orders federal agencies to patch HFS servers by Thursday",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/cisa-orders-feds-to-patch-critical-hfs-flaw-exploited-in-attacks-by-thursday/",
+"cves": [
+"CVE-2026-61500"
+]
+},
+{
+"id": "f0057f771ad11167",
+"data": "2026-12-04T00:33:02+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "teamcity-agent-registration-cve-2026-136858",
+"titulo": "JetBrains patches critical TeamCity agent impersonation flaw",
+"fonte_url": "https://zerohour.day/story/1390fd428f673acaecb291f2abc023a3fc7994fa",
+"cves": [
+"CVE-2026-136858"
+]
+},
+{
+"id": "c75b8ab9c7df89bd",
+"data": "2026-12-04T13:58:11+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "django4shell-geodjango-rasterfield-cve-2026-124827",
+"titulo": "Django Patches 'Django4Shell' Flaw Leading to RCE",
+"fonte_url": "https://www.securityweek.com/django-patches-django4shell-flaw-leading-to-rce/",
+"cves": [
+"CVE-2026-124827"
+]
+},
+{
+"id": "dcfb10888b4cb3bf",
+"data": "2026-12-05T03:35:49+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "linux-netfilter-ipv6-conntrack-cve-2026-139281",
+"titulo": "Critical 21-Year-Old Linux Kernel Flaw Lets Attackers Bypass Firewalls with Crafted IPv6 Packets",
+"fonte_url": "https://thehackernews.com/2026/12/critical-21-year-old-linux-kernel-flaw.html",
+"cves": [
+"CVE-2026-139281"
+]
+},
+{
+"id": "1d02f67ec82dda9c",
+"data": "2026-12-05T12:40:16+00:00",
+"categoria": "supply-chain",
+"tema_chave": "devgating-pypi-8-pacotes-pth",
+"titulo": "8 Malicious PyPI Packages Use Python Dependencies as Keys to Unlock Hidden Malware",
+"fonte_url": "https://thehackernews.com/2026/12/8-malicious-pypi-packages-use-python.html"
+},
+{
+"id": "56f63d45e10ca98b",
+"data": "2026-12-05T20:56:55+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "vbulletin2shell-cve-2026-137330-poc",
+"titulo": "Critical vBulletin Flaw Gets Public Exploit for Unauthenticated Remote Code Execution",
+"fonte_url": "https://thehackernews.com/2026/12/critical-vbulletin-flaw-gets-public.html",
+"cves": [
+"CVE-2026-137330"
+]
+},
+{
+"id": "cb9a511461b24048",
+"data": "2026-12-06T02:16:21+00:00",
+"categoria": "ia-llm",
+"tema_chave": "perplexity-agente-autonomo-llm-credenciais",
+"titulo": "Autonomous AI Hacker Targets Perplexity, Reportedly Breaches Two Other Companies",
+"fonte_url": "https://thehackernews.com/2026/12/perplexity-uncovers-autonomous-ai.html"
+},
+{
+"id": "161b9f91c0fec8d8",
+"data": "2026-12-07T01:08:40+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "azure-apim-classic-cve-2026-139934-kev",
+"titulo": "CISA Warns of 3 Critical PingIDM and Azure API Management Flaws Under Active Exploitation",
+"fonte_url": "https://thehackernews.com/2026/12/cisa-warns-of-3-critical-pingidm-and.html",
+"cves": [
+"CVE-2026-139934"
+]
+},
+{
+"id": "baccc2f4605515b3",
+"data": "2026-12-07T21:06:39+00:00",
+"categoria": "supply-chain",
+"tema_chave": "hashicorp-github-bot-ci-secrets-release-keys",
+"titulo": "HashiCorp GitHub breach exposes keys used to publish software",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/hashicorp-github-breach-exposes-keys-used-to-publish-software/"
+},
+{
+"id": "cf53d17826a992b5",
+"data": "2026-12-08T22:19:59+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "sap-cloud-sdk-openapi-generator-cve-2026-120166",
+"titulo": "Code Injection in SAP Cloud SDK for JavaScript OpenAPI Generator (CVE-2026-120166)",
+"fonte_url": "https://app.opencve.io/cve/CVE-2026-120166",
+"cves": [
+"CVE-2026-120166"
+]
+},
+{
+"id": "48110b9ee87ce125",
+"data": "2026-12-09T22:20:17+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "nemesiis-iis-aspnet-cve-2026-142748",
+"titulo": "Exploitation of NemesIIS (CVE-2026-142748) Targets IIS Servers Running ASP.NET",
+"fonte_url": "https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet",
+"cves": [
+"CVE-2026-142748"
+]
+},
+{
+"id": "b9586032f91b190c",
+"data": "2026-12-11T20:44:29+00:00",
+"categoria": "incidente",
+"tema_chave": "github-may-breach-4300-repos-ghes-signing-key",
+"titulo": "GitHub Confirms Enterprise Customer Data Exposure in Breach of About 4,300 Internal Repositories",
+"fonte_url": "https://thehackernews.com/2026/12/github-confirms-enterprise-customer.html"
+},
+{
+"id": "ef243d870f3f30ff",
+"data": "2026-12-13T02:25:09+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "iis-forms-auth-bypass-cve-2026-105519-oob",
+"titulo": "Microsoft rushes out emergency patch for new exploited IIS vulnerability (CVE-2026-105519)",
+"fonte_url": "https://www.helpnetsecurity.com/2026/12/11/microsoft-iis-cve-2026-105519-exploitation/",
+"cves": [
+"CVE-2026-105519"
+]
+},
+{
+"id": "7bb9572f2d6a1cc7",
+"data": "2026-12-14T20:49:30+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "vite-dev-server-cve-2026-140097-ai-creds",
+"titulo": "Attackers Exploit Critical Vite Bug to Plant Backdoor Targeting Claude Code and Codex",
+"fonte_url": "https://thehackernews.com/2026/12/attackers-exploit-critical-vite-bug-to.html",
+"cves": [
+"CVE-2026-140097"
+]
+},
+{
+"id": "4697d64897f313be",
+"data": "2026-12-15T23:53:30+00:00",
+"categoria": "supply-chain",
+"tema_chave": "bex-co-github-actions-logs-secrets-exfil",
+"titulo": "Bex Supply Chain Attack Dumps Production Secrets Into Public GitHub Actions Logs",
+"fonte_url": "https://thehackernews.com/2026/12/bex-supply-chain-attack-dumps.html"
+},
+{
+"id": "03ade0e1c4da372e",
+"data": "2026-12-16T11:41:40+00:00",
+"categoria": "supply-chain",
+"tema_chave": "zotero-mcp-server-pypi-0-18-1-hijack",
+"titulo": "Zotero MCP Server Release Hijacked to Deliver Malware for Windows and macOS",
+"fonte_url": "https://thehackernews.com/2026/12/official-zotero-mcp-server-release.html"
+},
+{
+"id": "8e7c19d1a8956016",
+"data": "2026-12-16T20:26:24+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "fastcore-cve-2026-65320-unpatched-poc",
+"titulo": "Widely used Python library has been vulnerable for nearly five months",
+"fonte_url": "https://www.techzine.eu/news/devops/146585/widely-used-python-library-has-been-vulnerable-for-nearly-five-months/",
+"cves": [
+"CVE-2026-65320"
+]
+},
+{
+"id": "2e365672e53bc681",
+"data": "2026-12-17T01:33:19+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "cisa-kev-22-tomcat-cve-2023-45648-sap-netweaver",
+"titulo": "CISA Adds 22 Known Exploited Vulnerabilities to Catalog",
+"fonte_url": "https://www.cisa.gov/news-events/alerts/2026/12/16/cisa-adds-22-known-exploited-vulnerabilities-catalog",
+"cves": [
+"CVE-2023-45648",
+"CVE-2026-120017"
+]
+},
+{
+"id": "89338378b7e6e3c2",
+"data": "2026-12-17T23:07:32+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "cisco-asa-ftd-cve-2026-131524-kev",
+"titulo": "CVE-2026-131524, Critical RCE Vulnerability in Cisco ASA and FTD",
+"fonte_url": "https://www.rapid7.com/blog/post/etr-cve-2026-131524-critical-rce-vulnerability-in-cisco-asa-and-ftd/",
+"cves": [
+"CVE-2026-131524",
+"CVE-2026-131525",
+"CVE-2026-131526",
+"CVE-2026-131527",
+"CVE-2026-131529"
+]
+},
+{
+"id": "59b54b90f110e589",
+"data": "2026-12-18T15:23:25+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "cisa-kev-vcenter-cve-2026-123903-onlyoffice-cve-2026-142119",
+"titulo": "CISA adds VMware and ONLYOFFICE vulnerabilities to exploited catalog",
+"fonte_url": "https://www.scworld.com/brief/cisa-adds-vmware-and-onlyoffice-vulnerabilities-to-exploited-catalog",
+"cves": [
+"CVE-2026-123903",
+"CVE-2026-142119"
+]
+},
+{
+"id": "86aca5093114eb81",
+"data": "2026-12-18T23:36:40+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "php-8-5-14-15-vulns-5-criticas-cve-2026-150691",
+"titulo": "PHP Security Updates Resolve Critical Code Execution Vulnerabilities",
+"fonte_url": "https://www.securityweek.com/php-security-updates-resolve-critical-code-execution-vulnerabilities/",
+"cves": [
+"CVE-2026-150691"
+]
+},
+{
+"id": "a31d22ef75cd20c1",
+"data": "2026-12-19T02:43:26+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "drupal-jsonapi-cve-2026-154269-exploited",
+"titulo": "Second Anthropic-Found Drupal Flaw Comes Under Attack",
+"fonte_url": "https://www.securityweek.com/second-anthropic-found-drupal-flaw-comes-under-attack/",
+"cves": [
+"CVE-2026-154269"
+]
+},
+{
+"id": "25fccf9df3fabbff",
+"data": "2026-12-19T14:43:03+00:00",
+"categoria": "supply-chain",
+"tema_chave": "redis-github-accounts-hijacked-apt-signing-key",
+"titulo": "Two Redis Engineers' GitHub Accounts Hijacked in Attack Targeting Linux Package-Signing Key",
+"fonte_url": "https://thehackernews.com/2026/12/two-redis-engineers-github-accounts.html"
+},
+{
+"id": "63680ff5e096b169",
+"data": "2026-12-19T22:01:26+00:00",
+"categoria": "ia-llm",
+"tema_chave": "skill-rotsquatting-bloom-ai-agent-skills",
+"titulo": "AI Agents at Fortune 500 Firms Download Researcher-Planted Packages in Supply Chain Experiment",
+"fonte_url": "https://thehackernews.com/2026/12/ai-agents-at-fortune-500-firms-download.html"
+},
+{
+"id": "cff8b466aade372b",
+"data": "2026-12-22T22:29:59+00:00",
+"categoria": "supply-chain",
+"tema_chave": "pymilvus-3-0-6-trusted-publishing-stealer",
+"titulo": "Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials",
+"fonte_url": "https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html"
+},
+{
+"id": "bfc3d5b70b021077",
+"data": "2026-12-23T02:57:37+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "cisa-kev-servicenow-cve-2026-138442-ios-cve-2026-145459",
+"titulo": "CISA Adds Two Known Exploited Vulnerabilities to Catalog",
+"fonte_url": "https://www.cisa.gov/news-events/alerts/2026/12/22/cisa-adds-two-known-exploited-vulnerabilities-catalog",
+"cves": [
+"CVE-2026-138442",
+"CVE-2026-145459"
+]
+},
+{
+"id": "b219f72e503e03ba",
+"data": "2026-12-23T22:01:30+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "keycloak-identity-brokering-cve-2026-127227",
+"titulo": "Keycloak SSO system has a flaw that enables account takeovers",
+"fonte_url": "https://heise.de/en/news/Keycloak-SSO-system-has-a-flaw-that-enables-account-takeovers-11568268.html",
+"cves": [
+"CVE-2026-127227"
+]
+},
+{
+"id": "3baec152da2bfe1e",
+"data": "2026-12-24T21:57:14+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "papercut-ng-mf-ai-assisted-zero-day-26-0-8",
+"titulo": "PaperCut Warns of Active AI Attacks on NG and MF Servers",
+"fonte_url": "https://hol.org/blog/papercut-ng-mf-targeted-exploitation-zero-day"
+},
+{
+"id": "345cdcb168dd43d0",
+"data": "2026-12-25T16:53:06+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "movable-type-cve-2026-139968-listing-framework-exploited",
+"titulo": "Hackers Exploit Two Quantum CatDV Zero-Days to Create Admin Accounts and Write Files",
+"fonte_url": "https://thehackernews.com/2026/12/hackers-exploit-two-quantum-catdv-zero.html",
+"cves": [
+"CVE-2026-144980",
+"CVE-2026-139968"
+]
+},
+{
+"id": "7232731c0b12217c",
+"data": "2026-12-25T21:55:24+00:00",
+"categoria": "supply-chain",
+"tema_chave": "anacron-backdoor-debian-cve-2026-159651",
+"titulo": "Google finds year-old Anacron backdoor affecting Debian, Ubuntu, Kali Linux",
+"fonte_url": "https://www.bleepingcomputer.com/news/security/google-finds-year-old-anacron-backdoor-affecting-debian-ubuntu-kali-linux/",
+"cves": [
+"CVE-2026-159651"
+]
+},
+{
+"id": "6db379bbc81eb79d",
+"data": "2026-12-26T15:39:07+00:00",
+"categoria": "vulnerabilidade",
+"tema_chave": "adminer-6-3-4-pre-auth-rce-ghsa-ppcf-545x-q33p",
+"titulo": "Adminer Fixes Critical Pre-Auth RCE Flaw, But Official Docker Image Still Ships Vulnerable Version",
+"fonte_url": "https://thehackernews.com/2026/12/adminer-fixes-critical-pre-auth-rce.html"
+}
+],
+"edicoes": []
+}

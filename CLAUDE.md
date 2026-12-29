@@ -349,6 +349,43 @@ publica os pulados.
 25/12/2026; a data já mudou duas vezes): até lá o canal principal, os
 convidados e o `short_repost`, que postam com tweepy OAuth 1.0a, precisam migrar.
 
+## Posts no X com revisão (`posts.py`, `fila.py`, `revisao.py`, blocos `POSTS` e `REVISAO`)
+
+Desde 29/12/2026: veio do projeto safesrcbot, que rodava no GitHub Actions e
+falhava sem controle (motivo do Ricardo). Quatro contas do X, todas Premium:
+@ancapsu, @mundoemrevo, @palacioassombra e @ralbuque (pasta `safesrc`). Cada
+pasta em `contas/` tem `config.json`, `prompt.md` (linha editorial, ajustada com
+ele várias vezes) e `historico_inicial.json` (posts do projeto antigo, para não
+repetir, e as edições dele). NASCE DESLIGADO.
+
+**Tudo passa por ele, inclusive @ralbuque, que antes publicava sozinha.** Não
+existe modo automático, de propósito: conteúdo político por IA sem revisão traz
+risco de desinformação e de suspensão das contas. O horário é só o de gerar
+(tolerância de 4 h, 3 tentativas): aprovou, publica na hora; sem decisão em 72 h,
+descarta (pedido dele). Regras que não devem afrouxar: fato só com fonte lida
+(`fonte_url`), que aparece na revisão; nada de respostas, seguir ou curtir
+automáticos; as contas não se citam; charge sempre desenho, com o carimbo de IA.
+`verificar()` confere o texto da IA; ao dele só se exige não estar vazio nem
+passar de `max_caracteres`. Sem o limite de 280 (pedido dele): `tamanho` orienta
+a IA, e o teto é 25.000. As 12 últimas correções dele vão no pedido, para ele
+editar cada vez menos. `trocas` força as grafias ucranianas.
+
+`revisao.db` (SQLite, só no servidor) é a fila, com situação e `versao`: decisão
+em página desatualizada dá conflito. `fila.tipo` já prevê os roteiros, próxima
+parte combinada: roteiro espera o aval; aprovado, vira vídeo e sai público direto.
+
+X: `x_direto.py`, uma autorização por conta em `x_tokens/`, com o app do bloco
+`REDES`. O @ autorizado tem de ser o `usuario_x` da pasta. Erro que pode ter
+publicado começa com `DUVIDA`: o texto fica travado e "Tentar de novo" procura na
+conta antes. Post longo volta da API cortado em `text`; o inteiro vem em
+`note_tweet`. `made_with_ai` é só para mídia (documentação do X).
+
+Página: o servidor atende só em 127.0.0.1; Cloudflare Tunnel + Access põem na
+internet com código por e-mail. `Porteiro` confere de novo assinatura, `aud`,
+emissor, validade e e-mail em todo pedido: não criar atalho sem isso. POST exige
+`Origin` e `X-Revisao`. Na página, tudo entra como texto (`el()`), nunca HTML,
+porque os títulos vêm da internet. Sem a página, nada é gerado.
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para

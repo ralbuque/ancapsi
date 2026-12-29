@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Revisão ANCAPSI</title>
+<style nonce="__NONCE__">
+:root { --fundo:#f5f5f3; --papel:#fff; --texto:#1d1d1b; --fraco:#63635e;
+  --linha:#dcdcd6; --marca:#d35a25; --sim:#1d7a46; --nao:#b3261e; }
+@media (prefers-color-scheme: dark) { :root { --fundo:#171716; --papel:#222220;
+  --texto:#ecece8; --fraco:#a5a59e; --linha:#3a3a37; --marca:#f0834f;
+  --sim:#2b8f57; --nao:#c9443b; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--fundo); color:var(--texto);
+  font:16px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { padding:16px 20px 0; max-width:1240px; margin:auto; }
+h1 { font-size:20px; margin:0 0 12px; }
+nav { display:flex; gap:4px; border-bottom:1px solid var(--linha); }
+nav button { background:none; border:0; border-bottom:3px solid transparent;
+  border-radius:0; color:var(--fraco); padding:10px 12px; }
+nav button[aria-selected=true] { color:var(--texto); font-weight:600;
+  border-color:var(--marca); }
+main { max-width:1240px; margin:auto; padding:16px 20px 60px; }
+button { font:inherit; min-height:44px; padding:8px 16px; border-radius:8px;
+  border:1px solid var(--linha); background:var(--papel); color:var(--texto);
+  cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+button:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline:3px solid var(--marca); outline-offset:1px; }
+.sim { background:var(--sim); border-color:var(--sim); color:#fff; }
+.nao { color:var(--nao); }
+.certeza { background:var(--nao); border-color:var(--nao); color:#fff; }
+table { width:100%; border-collapse:collapse; background:var(--papel);
+  border:1px solid var(--linha); }
+th { text-align:left; font-size:13px; color:var(--fraco); font-weight:600; }
+th, td { padding:12px; border-bottom:1px solid var(--linha);
+  vertical-align:top; }
+.tipo { white-space:nowrap; font-weight:600; }
+.fraco { color:var(--fraco); font-size:14px; font-weight:400; }
+.titulo { width:22%; }
+.trecho { white-space:pre-line; overflow:hidden; display:-webkit-box;
+  -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow-wrap:anywhere; }
+.acoes { width:1%; }
+.acoes > div { display:flex; flex-direction:column; gap:6px; min-width:120px; }
+.erro { color:var(--nao); font-size:14px; margin-top:6px; }
+.vazio { padding:48px 0; text-align:center; color:var(--fraco); }
+dialog { width:min(760px, 100vw); max-height:100dvh; border:0; padding:0;
+  border-radius:12px; background:var(--papel); color:var(--texto); }
+dialog::backdrop { background:#0009; }
+.folha { padding:20px; }
+.topo { display:flex; justify-content:space-between; align-items:start;
+  gap:12px; }
+h2 { font-size:18px; margin:0; }
+textarea { width:100%; min-height:240px; margin-top:12px; padding:12px;
+  font:inherit; color:inherit; background:var(--fundo);
+  border:1px solid var(--linha); border-radius:8px; resize:vertical; }
+.pe { position:sticky; bottom:0; display:flex; gap:8px; padding:12px 20px;
+  background:var(--papel); border-top:1px solid var(--linha); }
+.pe .sim { flex:1; }
+.imagem img { max-width:100%; max-height:420px; border-radius:8px;
+  display:block; margin-top:14px; }
+.imagem label { display:flex; gap:8px; align-items:center; min-height:44px; }
+.imagem input { width:20px; height:20px; }
+dl { margin:16px 0 0; } dt { font-size:13px; color:var(--fraco); }
+dd { margin:0 0 12px; overflow-wrap:anywhere; } a { color:var(--marca); }
+#recado { position:fixed; left:50%; bottom:20px; transform:translateX(-50%);
+  background:var(--texto); color:var(--papel); padding:12px 18px;
+  border-radius:8px; max-width:92vw; }
+[hidden] { display:none !important; }
+@media (max-width:760px) {
+  header, main { padding-left:12px; padding-right:12px; }
+  nav button { flex:1; padding:10px 4px; }
+  table, tbody, tr, td { display:block; width:auto; border:0; }
+  table { background:none; } thead { display:none; }
+  tr { background:var(--papel); border:1px solid var(--linha);
+    border-radius:12px; margin-bottom:12px; padding:14px; }
+  td { padding:0 0 8px; }
+  .titulo, .acoes { width:auto; } .titulo { font-weight:600; }
+  .acoes > div { flex-direction:row; } .acoes button { flex:1; padding:8px; }
+  dialog { width:100vw; max-width:100vw; height:100dvh; border-radius:0; }
+  .folha { padding:14px; } .pe { padding:10px 14px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Revisão ANCAPSI</h1>
+  <nav role="tablist">
+    <button role="tab" data-aba="revisar">Revisar</button>
+    <button role="tab" data-aba="publicados">Publicados</button>
+    <button role="tab" data-aba="descartados">Descartados</button>
+  </nav>
+</header>
+<main id="lista"></main>
+<dialog id="detalhe"></dialog>
+<div id="recado" role="status" hidden></div>
+<script nonce="__NONCE__">
+"use strict";
+const $ = s => document.querySelector(s);
+const ABAS = { revisar: ["pendente", "aprovado", "publicando", "erro"],
+  publicados: ["publicado"], descartados: ["reprovado", "expirado"] };
+const NOMES = { revisar: "Revisar", publicados: "Publicados",
+  descartados: "Descartados" };
+const ESTADO = { aprovado: "Publicando…", publicando: "Publicando…",
+  reprovado: "Reprovado", expirado: "Descartado sem revisão" };
+let aba = "revisar", itens = [], aberto = null, mudou = false, relogio;
+
+// tudo entra como texto, nunca como HTML: títulos vêm da internet
+function el(nome, props = {}, ...filhos) {
+  const e = document.createElement(nome);
+  for (const [k, v] of Object.entries(props))
+    k === "class" ? e.className = v : e[k] = v;
+  e.append(...filhos.filter(f => f || f === 0));
+  return e;
+}
+function recado(texto) {
+  $("#recado").textContent = texto; $("#recado").hidden = false;
+  clearTimeout(relogio);
+  relogio = setTimeout(() => $("#recado").hidden = true, 6000);
+}
+async function pedir(caminho, corpo) {
+  let r;
+  try {
+    r = await fetch(caminho, corpo && { method: "POST",
+      headers: { "Content-Type": "application/json", "X-Revisao": "1" },
+      body: JSON.stringify(corpo) });
+  } catch { throw new Error("Sem conexão. Se continuar, recarregue a página."); }
+  let j;
+  try { j = await r.json(); }
+  catch { throw new Error("O login venceu. Recarregue a página."); }
+  if (!r.ok) throw new Error(j.erro || "Não deu certo.");
+  return j;
+}
+const conta = i => i.tipo === "post" ? "@" + (i.dados.usuario_x || i.conta)
+  : i.conta;
+const nomeTipo = i => i.tipo === "post" ? "Post no X" : i.tipo;
+const quando = t => new Date(t * 1000).toLocaleString("pt-BR",
+  { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const duvida = i => i.aviso.startsWith("Pode ter saído");
+const tamanho = t => [...t.normalize("NFC")
+  .replace(/https?:\/\/\S+/g, "x".repeat(23))].length;
+
+async function carregar() {
+  const pedida = aba;
+  try {
+    const j = await pedir("/api/itens?aba=" + aba);
+    if (pedida !== aba) return;
+    itens = j.itens;
+    const n = ABAS.revisar.reduce((s, e) => s + (j.quantos[e] || 0), 0);
+    document.querySelectorAll("nav button").forEach(b => {
+      b.textContent = NOMES[b.dataset.aba]
+        + (b.dataset.aba === "revisar" && n ? ` (${n})` : "");
+      b.setAttribute("aria-selected", b.dataset.aba === aba);
+    });
+    document.title = (n ? `(${n}) ` : "") + "Revisão ANCAPSI";
+    // não troca os botões debaixo do dedo se nada mudou
+    const marca = aba + JSON.stringify(itens.map(i => [i.id, i.versao]));
+    if ($("#lista").dataset.marca !== marca) {
+      $("#lista").dataset.marca = marca; desenhar();
+    }
+  } catch (e) { recado(e.message); }
+}
+function desenhar() {
+  if (!itens.length) {
+    $("#lista").replaceChildren(el("p", { class: "vazio" },
+      aba === "revisar" ? "Nada para revisar agora." : "Nada aqui ainda."));
+    return;
+  }
+  const corpo = el("tbody");
+  for (const i of itens) {
+    const a = el("div");
+    if (["pendente", "erro"].includes(i.situacao)) {
+      a.append(
+        confirmar(i.situacao === "erro" ? "Tentar de novo" : "Aprovar", "sim",
+          "Publicar já?", () => decidir(i, "aprovar", i.texto, i.usar_imagem)),
+        el("button", { onclick: () => abrir(i) }, "Editar"),
+        confirmar("Reprovar", "nao", "Reprovar?",
+          () => decidir(i, "reprovar")));
+    } else {
+      a.append(el("span", { class: "fraco" }, ESTADO[i.situacao] || ""));
+      if (i.url) a.append(link(i.url, "Ver no X"));
+      if (aba === "descartados") a.append(
+        el("button", { onclick: () => decidir(i, "voltar") }, "Recuperar"));
+      a.append(el("button", { onclick: () => abrir(i) }, "Detalhes"));
+    }
+    corpo.append(el("tr", {},
+      el("td", { class: "tipo" }, conta(i),
+        el("div", { class: "fraco" }, `${nomeTipo(i)}, ${quando(i.criado)}`)),
+      el("td", { class: "titulo" }, i.titulo),
+      el("td", {}, el("div", { class: "trecho" }, i.texto),
+        i.imagem && el("div", { class: "fraco" },
+          i.usar_imagem ? "Com charge" : "Sem a charge"),
+        i.aviso && el("div", { class: "erro" }, i.aviso)),
+      el("td", { class: "acoes" }, a)));
+  }
+  $("#lista").replaceChildren(el("table", {}, el("thead", {}, el("tr", {},
+    ...["Tipo", "Título", "Texto", "Decisão"].map(t => el("th", {}, t)))),
+    corpo));
+}
+function link(url, texto) {
+  // só https: o endereço da fonte vem da internet
+  return /^https:\/\//.test(url) ? el("a", { href: url, target: "_blank",
+    rel: "noopener noreferrer" }, texto || url) : el("span", {}, url);
+}
+// a publicação é na hora e não tem volta: na lista, pede um segundo toque
+function confirmar(texto, classe, pergunta, fazer) {
+  let t;
+  const b = el("button", { class: classe }, texto);
+  b.onclick = () => {
+    if (b.dataset.certeza) {
+      clearTimeout(t); b.disabled = true;
+      return fazer().finally(() => { b.disabled = false; soltar(); });
+    }
+    b.dataset.certeza = 1; b.textContent = pergunta; b.className = "certeza";
+    t = setTimeout(soltar, 4000);
+  };
+  function soltar() {
+    delete b.dataset.certeza; b.textContent = texto; b.className = classe;
+  }
+  return b;
+}
+async function decidir(i, acao, texto, usar_imagem) {
+  try {
+    const novo = await pedir(`/api/item/${i.id}/${acao}`,
+      { versao: i.versao, texto, usar_imagem: !!usar_imagem });
+    recado({ aprovar: "Aprovado. Publicando em " + conta(i) + ".",
+      salvar: "Salvo.", reprovar: "Reprovado.",
+      voltar: "De volta para revisão." }[acao]);
+    if (aberto && acao === "salvar") { aberto = novo; mudou = false; }
+    else fechar(true);
+    await carregar();
+    return true;
+  } catch (e) { recado(e.message); await carregar(); return false; }
+}
+function abrir(i) {
+  aberto = i; mudou = false;
+  const d = i.dados, livre = ["pendente", "erro"].includes(i.situacao);
+  const caixa = el("textarea", { value: i.texto,
+    readOnly: !livre || duvida(i) });
+  caixa.setAttribute("aria-label", "Texto do post");
+  const conta_ = el("div", { class: "fraco" });
+  const contar = () => conta_.textContent =
+    `${tamanho(caixa.value)} caracteres`;
+  caixa.oninput = () => { mudou = true; contar(); };
+  contar();
+  const usar = el("input", { type: "checkbox", checked: !!i.usar_imagem,
+    disabled: !livre, onchange: () => mudou = true });
+  const ficha = el("dl");
+  const linha = (nome, ...v) => v.some(Boolean) &&
+    ficha.append(el("dt", {}, nome), el("dd", {}, ...v));
+  linha("Fonte", d.fonte_url && link(d.fonte_url, d.fonte_nome || i.titulo),
+    d.data_publicacao && ` (${d.data_publicacao})`);
+  linha("Título da fonte", i.titulo);
+  linha("Outras fontes", ...(d.fontes_extras || []).slice(0, 6)
+    .map(u => el("div", {}, link(u))));
+  linha("Por que este tema", d.justificativa);
+  linha("CVEs", (d.cves || []).join(", "));
+  linha("Ano do evento", d.ano_evento && String(d.ano_evento));
+  linha("Cena da charge", d.charge_descricao);
+  linha("A charge falhou", d.charge_erro);
+  if (i.texto !== i.original) linha("Texto original da IA", i.original);
+  const folha = el("div", { class: "folha" },
+    el("div", { class: "topo" }, el("div", {}, el("h2", {}, conta(i)),
+      el("div", { class: "fraco" }, `${nomeTipo(i)}, ${quando(i.criado)}`)),
+      el("button", { onclick: () => fechar() }, "Fechar")),
+    i.aviso && el("p", { class: "erro" }, i.aviso),
+    caixa, conta_,
+    i.imagem && el("div", { class: "imagem" },
+      el("img", { src: "/imagem/" + i.id, alt: d.charge_descricao || "Charge" }),
+      el("label", {}, usar, "Publicar com a charge")),
+    ficha);
+  const pe = el("div", { class: "pe" });
+  if (livre) {
+    const b = el("button", { class: "sim" },
+      i.situacao === "erro" ? "Tentar de novo" : "Aprovar e publicar");
+    b.onclick = async () => { b.disabled = true;
+      await decidir(aberto, "aprovar", caixa.value, usar.checked);
+      b.disabled = false; };
+    pe.append(b, el("button", { onclick: () =>
+      decidir(aberto, "salvar", caixa.value, usar.checked) }, "Salvar"),
+      confirmar("Reprovar", "nao", "Reprovar?",
+        () => decidir(aberto, "reprovar")));
+  }
+  $("#detalhe").replaceChildren(folha, pe);
+  pe.hidden = !livre;
+  if (!$("#detalhe").open) $("#detalhe").showModal();
+  $("#detalhe").scrollTop = 0;
+}
+function fechar(sem_perguntar) {
+  if (!sem_perguntar && mudou && !confirm("Descartar o que você editou?"))
+    return;
+  aberto = null; mudou = false; $("#detalhe").close();
+}
+$("#detalhe").addEventListener("cancel", e => { e.preventDefault(); fechar(); });
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  aba = b.dataset.aba; carregar(); });
+// o link do aviso abre direto o item: /#12
+async function doLink() {
+  await carregar();
+  const i = itens.find(x => "#" + x.id === location.hash);
+  if (i) abrir(i);
+  else if (location.hash.length > 1) recado("Este item já foi decidido.");
+  history.replaceState(null, "", "/");
+}
+addEventListener("hashchange", () => location.hash && doLink());
+doLink();
+setInterval(() => { if (!document.hidden) carregar(); }, 10000);
+</script>
+</body>
+</html>
