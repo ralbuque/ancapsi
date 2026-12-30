@@ -109,6 +109,14 @@ que passa é encurtada pelo Claude (`encurtar()`, só cortes, conferido por
 (3), com o original em `--longo.txt`. Se ainda passar: ERRO, sem HeyGen (`gerar`/`preparar` recusam) e
 sem envio. `montar` continua permitido, só para ver.
 
+**Pergunta final**: desde 30/12/2026, a pedido do Ricardo, todo roteiro e todo post
+do X termina em uma pergunta sobre o tema e no convite fixo `roteiros.CONVITE`, para
+ter mais comentários. A IA escreve só a pergunta, específica do assunto; o programa
+põe o convite (`com_convite()`). Post sem ela volta para a IA; roteiro sem ela vai
+para a revisão com um aviso, e `conferir_corte()` não deixa o corte tirá-la. Ao texto
+editado por ele nada disso é exigido. Os exemplos aprovados são anteriores à regra e
+terminam sem pergunta.
+
 ## Horários (`agenda.py`, aba Horários da página)
 
 Desde 29/12/2026: o Ricardo achava confuso ter horários espalhados pelo config.py.

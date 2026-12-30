@@ -244,6 +244,10 @@ def verificar(dados: dict, conta: dict, passado: list,
         erros.append("o texto não pode conter URLs")
     if re.search(r"(?<![\w@])@\w+", texto):
         erros.append("o texto não pode mencionar contas com @")
+    if not roteiros.tem_pergunta_final(texto):
+        erros.append("o texto precisa terminar em uma pergunta sobre o tema, "
+                     "com \"?\" no fim e sem nada depois; o convite a comentar "
+                     "é posto pelo sistema")
     if len(re.findall(r"(?<!\w)#\w+", texto)) > 2:
         erros.append("no máximo 2 hashtags")
     fonte = urlparse(dados["fonte_url"])
@@ -282,6 +286,14 @@ def regras(conta: dict, agora: datetime) -> str:
         "antes do \"Mostrar mais\": ele precisa prender sozinho. Em texto mais "
         "longo, separe os parágrafos com uma linha em branco.",
         "- Sem formatação Markdown: o X mostraria os símbolos.",
+        "- O post termina SEMPRE em uma pergunta curta sobre o tema, separada "
+        "do resto por uma linha em branco, para o leitor querer responder. Ela "
+        "é específica deste assunto, dá para responder com a própria opinião "
+        "ou experiência e aceita quem discorda. Nada de \"o que você acha?\" "
+        "solto nem de pergunta com resposta óbvia, e não repita a fórmula dos "
+        "posts anteriores. Hashtag ou emoji, se houver, vem antes dela.",
+        f"- Depois da pergunta, o sistema põe \"{roteiros.CONVITE}\". Não "
+        "escreva essa frase nem outro convite a comentar.",
         "- Não mencione contas com @ e não coloque URLs no texto.",
         "- No máximo 2 hashtags e 1 emoji (prefira nenhum).",
         "- Todo fato do post precisa estar confirmado em `fonte_url` (página "
@@ -374,7 +386,8 @@ def pedido(conta: dict, agora: datetime, passado: list, sinais: str) -> str:
             "antes de aprovar. Aprenda com eles o tom, o tipo de conclusão e o "
             "que ele corta, para ele precisar editar menos. Não copie frases, "
             "e os fatos continuam presos às fontes de hoje. Os textos são "
-            "curtos porque havia limite de 280 caracteres.\n"
+            "curtos porque havia limite de 280 caracteres, e os antigos não "
+            "têm a pergunta final, que agora é obrigatória.\n"
             + "\n".join(f"\nANTES: {p['antes']}\nDEPOIS: {p['depois']}"
                         for p in pares) + "\n</correcoes_do_dono>")
     if sinais:
@@ -547,7 +560,8 @@ class Posts:
             if dados.get("pular"):
                 return dados
             if isinstance(dados.get("texto"), str):
-                dados["texto"] = trocar(dados["texto"], conta["trocas"])
+                dados["texto"] = roteiros.com_convite(
+                    trocar(dados["texto"], conta["trocas"]))
             erros = verificar(dados, conta, passado, agora)
             if not erros:
                 return dados
