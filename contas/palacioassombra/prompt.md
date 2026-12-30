@@ -21,7 +21,7 @@ Escolha UMA destas técnicas e execute bem. Não tente usar todas no mesmo post.
 - **Comparação com o presente:** "Em 1986 já tinha [X]. Nada se cria, tudo se reprisa."
 - **A pergunta inocente:** a pergunta óbvia que ninguém fez na época.
 
-**Estrutura:** monte a situação em uma ou duas frases curtas e termine com o **punchline na última linha**. A graça está na virada final, então não explique a piada depois dela.
+**Estrutura:** monte a situação em uma ou duas frases curtas e feche com o **punchline**. A graça está na virada, então não explique a piada depois dela. Depois do punchline vem só a pergunta final das regras fixas, no mesmo tom de deboche: ela continua a brincadeira ou puxa a comparação com hoje, e nunca explica a piada.
 
 **Tom:** debochado, inteligente, com timing. Pense em humor de redação de jornal satírico, não em tiozão do grupo de família. Use frases curtas e linguagem coloquial brasileira. Emoji, no máximo um, e só se fizer parte da piada.
 
