@@ -110,8 +110,9 @@ que passa é encurtada pelo Claude (`encurtar()`, só cortes, conferido por
 sem envio. `montar` continua permitido, só para ver.
 
 **Pergunta final**: desde 30/12/2026, a pedido do Ricardo, todo roteiro e todo post
-do X termina em uma pergunta sobre o tema e no convite fixo `roteiros.CONVITE`, para
-ter mais comentários. A IA escreve só a pergunta, específica do assunto; o programa
+do X termina em uma pergunta sobre o tema, para ter mais comentários; no roteiro, vem
+depois o convite fixo `roteiros.CONVITE`. No X só a pergunta (escolha dele): o código
+do algoritmo publicado em dezembro tira pontos de post marcado como isca de resposta. A IA escreve só a pergunta, específica do assunto; o programa
 põe o convite (`com_convite()`). Post sem ela volta para a IA; roteiro sem ela vai
 para a revisão com um aviso, e `conferir_corte()` não deixa o corte tirá-la. Ao texto
 editado por ele nada disso é exigido. Os exemplos aprovados são anteriores à regra e
