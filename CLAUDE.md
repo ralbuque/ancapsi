@@ -154,8 +154,10 @@ troca a do Peter. Desde 23/12/2026 ela termina no nome
 de quem sugeriu: agradecimentos e pedido de like falado saíram porque tomam
 tempo demais em vídeo curto (pedido do Ricardo); o like é um balão na tela (ver
 Vídeo), e os pedidos à IA proíbem like falado. O ancap.si (domínio novo do
-Ricardo) só é citado quando a sugestão não tem autor. A coleta de notícias continua em visaolibertaria.com (`fonte_url`). Grafias para a fala (ANCAPSÍ, "ancap ponto sí")
-ficam em `PRONUNCIA` e só valem no áudio. A voz é opcional (pedido do Ricardo): o
+Ricardo) só é citado quando a sugestão não tem autor. A coleta de notícias continua em visaolibertaria.com (`fonte_url`). Grafias para a fala (ANCAPSÍ, "ancap ponto sí", Píter)
+ficam em `PRONUNCIA` e só valem no áudio. É o caminho para nome lido errado: o
+`eleven_multilingual_v2` não aceita marcação fonética (documentação, 12/2026).
+Mudar a lista refaz (e cobra) voz e avatar de vídeo que ainda não foi enviado. A voz é opcional (pedido do Ricardo): o
 padrão do código é `masculina`, mas o config usa `feminina`, que o vídeo exige.
 A narradora é a Sibila Delfos, do canal ANCAPSI (escolha dele, 22/12/2026).
 Saída em `roteiros/<data>/audio/` (subpasta de propósito: `roteiros_recentes`
