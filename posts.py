@@ -244,10 +244,9 @@ def verificar(dados: dict, conta: dict, passado: list,
         erros.append("o texto não pode conter URLs")
     if re.search(r"(?<![\w@])@\w+", texto):
         erros.append("o texto não pode mencionar contas com @")
-    if not roteiros.tem_pergunta_final(texto):
+    if not roteiros.termina_em_pergunta(texto):
         erros.append("o texto precisa terminar em uma pergunta sobre o tema, "
-                     "com \"?\" no fim e sem nada depois; o convite a comentar "
-                     "é posto pelo sistema")
+                     "com \"?\" no fim e sem nada depois")
     if len(re.findall(r"(?<!\w)#\w+", texto)) > 2:
         erros.append("no máximo 2 hashtags")
     fonte = urlparse(dados["fonte_url"])
@@ -292,8 +291,9 @@ def regras(conta: dict, agora: datetime) -> str:
         "ou experiência e aceita quem discorda. Nada de \"o que você acha?\" "
         "solto nem de pergunta com resposta óbvia, e não repita a fórmula dos "
         "posts anteriores. Hashtag ou emoji, se houver, vem antes dela.",
-        f"- Depois da pergunta, o sistema põe \"{roteiros.CONVITE}\". Não "
-        "escreva essa frase nem outro convite a comentar.",
+        "- Não peça comentário, resposta, curtida nem compartilhamento "
+        "(\"comente abaixo\", \"responda aqui\"): o X pode mostrar menos o "
+        "post. A pergunta basta.",
         "- Não mencione contas com @ e não coloque URLs no texto.",
         "- No máximo 2 hashtags e 1 emoji (prefira nenhum).",
         "- Todo fato do post precisa estar confirmado em `fonte_url` (página "
@@ -560,8 +560,7 @@ class Posts:
             if dados.get("pular"):
                 return dados
             if isinstance(dados.get("texto"), str):
-                dados["texto"] = roteiros.com_convite(
-                    trocar(dados["texto"], conta["trocas"]))
+                dados["texto"] = trocar(dados["texto"], conta["trocas"])
             erros = verificar(dados, conta, passado, agora)
             if not erros:
                 return dados

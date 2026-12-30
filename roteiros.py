@@ -92,8 +92,8 @@ MESES = {m: i for i, m in enumerate(
 
 
 MARCA_CHAMADA = re.compile(r"\[CHAMADA[^\]]*\]")
-# fecha todo roteiro e todo post, logo depois de uma pergunta sobre o tema. A
-# IA escreve só a pergunta; o programa põe o convite, sempre igual
+# fecha todo roteiro, logo depois de uma pergunta sobre o tema. A IA escreve só
+# a pergunta; o programa põe o convite, sempre igual. Nos posts do X não entra
 CONVITE = "Comente o que acha a respeito abaixo."
 
 
@@ -879,11 +879,15 @@ def com_convite(texto: str) -> str:
     return f"{texto} {CONVITE}"
 
 
+def termina_em_pergunta(texto: str) -> bool:
+    return bool(re.search(r"\?[\"”’')]*$", texto.rstrip()))
+
+
 def tem_pergunta_final(texto: str) -> bool:
     """O texto termina em uma pergunta seguida do convite?"""
     texto = texto.strip()
-    return texto.endswith(CONVITE) and bool(re.search(
-        r"\?[\"”’')]*$", texto.removesuffix(CONVITE).rstrip()))
+    return texto.endswith(CONVITE) and termina_em_pergunta(
+        texto.removesuffix(CONVITE))
 
 
 def slug(texto: str) -> str:
