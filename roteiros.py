@@ -92,6 +92,9 @@ MESES = {m: i for i, m in enumerate(
 
 
 MARCA_CHAMADA = re.compile(r"\[CHAMADA[^\]]*\]")
+# fecha todo roteiro e todo post, logo depois de uma pergunta sobre o tema. A
+# IA escreve só a pergunta; o programa põe o convite, sempre igual
+CONVITE = "Comente o que acha a respeito abaixo."
 
 
 class PautaRecusada(Exception):
@@ -503,7 +506,7 @@ class Gerador:
                f"{chamada}")
         # o que sobra para o texto da IA, descontada a chamada
         maximo = max(50, int(self.cfg["max_palavras"])
-                     - contar_palavras(chamada))
+                     - contar_palavras(chamada) - contar_palavras(CONVITE))
         base = (
             f"Data da gravação: {data_por_extenso(self.agora())}.\n"
             f"Texto que entra no lugar de [CHAMADA]: {chamada}\n"
@@ -529,10 +532,14 @@ class Gerador:
             "Revise o rascunho e devolva a versão final completa. Corrija: "
             "(1) qualquer fato, número, nome ou data que não esteja no "
             f"dossiê; (2) {opiniao}; (3) piada, abertura, "
-            "bordão, comparação ou fecho parecido com os roteiros anteriores; "
+            "bordão, comparação, fecho ou pergunta final parecida com os "
+            "roteiros anteriores (a apresentação e o convite a comentar são "
+            "textos fixos do programa e não contam); "
             f"(4) trecho que não soa como {voz}; (5) texto acima do limite; "
             "(6) [CHAMADA] ausente, repetida ou com o conteúdo dela dito em "
-            "outro ponto; (7) pedido de like ou de inscrição. "
+            "outro ponto; (7) pedido de like, de inscrição ou de comentário; "
+            "(8) último parágrafo que não seja só uma pergunta sobre o tema, "
+            "feita a quem assiste. "
             "Se algo já está bom, não mexa. Liste em \"correcoes\" o que "
             "mudou.\n\n" + base
             + f"\n\n<rascunho>\n{json.dumps(rot, ensure_ascii=False)}\n"
@@ -551,7 +558,8 @@ class Gerador:
                 "encurtando o roteiro", sistema,
                 f"Este roteiro tem {total} palavras faladas. Reescreva com no "
                 f"máximo {int(maximo * 0.9)}, cortando argumentos inteiros em "
-                "vez de espremer as frases. Não acrescente fatos.\n\n" + base
+                "vez de espremer as frases. Não acrescente fatos e mantenha "
+                "a pergunta no final.\n\n" + base
                 + f"\n\n<roteiro>\n{json.dumps(rot, ensure_ascii=False)}\n"
                   "</roteiro>", SCHEMA_ROTEIRO)
             rot["correcoes"] = correcoes + rot["correcoes"]
@@ -562,6 +570,12 @@ class Gerador:
             self.p("  AVISO: a IA esqueceu a [CHAMADA]; coloquei depois do "
                    "segundo parágrafo")
         rot["roteiro"] = inserir_chamada(rot["roteiro"], chamada)
+        rot["roteiro"] = com_convite(rot["roteiro"])
+        if not tem_pergunta_final(rot["roteiro"]):
+            aviso = ("O texto não termina em pergunta: escreva uma antes de "
+                     f"\"{CONVITE}\"")
+            self.p(f"  AVISO: {aviso}")
+            rot["conferir"].insert(0, aviso)
         rot["chamada"] = chamada
         rot["palavras"] = contar_palavras(rot["roteiro"])
         maximo = int(self.cfg["max_palavras"])
@@ -857,6 +871,21 @@ def inserir_chamada(roteiro: str, chamada: str) -> str:
     return "\n\n".join(b.strip() for b in blocos if b.strip())
 
 
+def com_convite(texto: str) -> str:
+    """O texto com o convite a comentar no fim, uma vez só."""
+    # marcação de tela depois da última fala não mostraria nada
+    texto = re.sub(r"(?:\s*\[NA TELA[^\]]*\])+\s*$", "", texto).strip()
+    texto = texto.removesuffix(CONVITE).rstrip()
+    return f"{texto} {CONVITE}"
+
+
+def tem_pergunta_final(texto: str) -> bool:
+    """O texto termina em uma pergunta seguida do convite?"""
+    texto = texto.strip()
+    return texto.endswith(CONVITE) and bool(re.search(
+        r"\?[\"”’')]*$", texto.removesuffix(CONVITE).rstrip()))
+
+
 def slug(texto: str) -> str:
     t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")[:60] or "roteiro"
@@ -923,7 +952,8 @@ O vídeo é vertical, visto no celular, e tem de caber em 3 minutos. Os exemplos
 são bem mais longos que o pedido. Faça: gancho de uma ou duas frases, sem \
 saudação, já com o fato e a tese, porque quem assiste decide ali se fica; a \
 marcação [CHAMADA]; um argumento bem desenvolvido, ou dois se couberem, em \
-vez de muitos rasos; previsão e fecho seco. Mantenha o ritmo de conversa.
+vez de muitos rasos; previsão e fecho seco; e, em um parágrafo só dela, a \
+pergunta final. Mantenha o ritmo de conversa.
 
 Regras:
 - Todo fato, número, nome e data vem do dossiê. O que estiver em NÃO \
@@ -939,6 +969,13 @@ branco, sem subtítulos nem markdown. As únicas marcações permitidas são \
 ali o texto fixo com apresentação, data e quem sugeriu a notícia. Não escreva \
 esse conteúdo em nenhum outro ponto, mesmo que o guia e os exemplos tenham um \
 bloco fixo diferente.
+- O último parágrafo é uma pergunta curta sobre o tema, feita a quem assiste, \
+para ele querer responder nos comentários. Ela é específica desta notícia, dá \
+para responder com a própria opinião ou experiência e aceita quem discorda. \
+Nada de "o que você acha?" solto nem de pergunta com resposta óbvia. Isso vale \
+mesmo que o guia e os exemplos terminem de outro jeito.
+- Depois da pergunta, o programa põe "Comente o que acha a respeito abaixo.". \
+Não escreva essa frase nem outro convite a comentar.
 - Não peça like nem inscrição em nenhum ponto: o pedido aparece só na tela.
 - [NA TELA: descrição] aparece no máximo três vezes.
 - Escreva siglas e números do jeito que ele falaria.
@@ -1007,8 +1044,9 @@ piadas, slogans torcidos, abertura nem fecho.
 
 O vídeo é vertical, visto no celular, e tem de caber em 3 minutos. Faça: \
 gancho de uma ou duas frases, já com a notícia e o entusiasmo dela; a marcação \
-[CHAMADA]; os fatos, um de cada vez, cada um seguido do elogio; e um fecho com \
-palavras de ordem e uma última piada seca. Frases curtas e exclamadas.
+[CHAMADA]; os fatos, um de cada vez, cada um seguido do elogio; um fecho com \
+palavras de ordem e uma última piada seca; e, em um parágrafo só dela, a \
+pergunta final. Frases curtas e exclamadas.
 
 Regras:
 - Quem assiste tem de sair sabendo o que aconteceu. Todo fato, número, nome e \
@@ -1026,6 +1064,12 @@ branco, sem subtítulos nem markdown. As únicas marcações permitidas são \
 - [CHAMADA] aparece exatamente uma vez, logo depois do gancho. O programa põe \
 ali o nome dela, o canal, a data e quem sugeriu a notícia. Não escreva esse \
 conteúdo em nenhum outro ponto.
+- O último parágrafo é uma pergunta curta aos camaradas sobre o tema desta \
+notícia, sem sair da personagem: ela pergunta com entusiasmo, e o público, que \
+pensa o contrário, fica com vontade de responder. Vale mesmo que o exemplo \
+termine de outro jeito.
+- Depois da pergunta, o programa põe "Comente o que acha a respeito abaixo.". \
+Não escreva essa frase nem outro convite a comentar.
 - Não peça like nem inscrição, e não diga que o vídeo é sátira ou piada: o \
 aviso vai na descrição.
 - [NA TELA: descrição] aparece no máximo três vezes.

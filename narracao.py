@@ -526,6 +526,9 @@ def conferir_corte(antes: str, depois: str, chamada: str, alvo: int) -> str:
         return "apareceu número que não estava no texto"
     if set(MARCA.findall(depois)) - set(MARCA.findall(antes)):
         return "apareceu marcação [NA TELA] nova"
+    if (roteiros.tem_pergunta_final(antes)
+            and not roteiros.tem_pergunta_final(depois)):
+        return "a pergunta final ou o convite a comentar saiu"
     return ""
 
 
@@ -538,6 +541,8 @@ frases. O que ficar mantém as palavras e o tom do original; mude só o \
 necessário para ligar as partes.
 - Mantenha o gancho, o fato principal, o que o título promete, as ressalvas \
 sobre o que não é certo e o fecho.
+- Se o roteiro terminar com uma pergunta e o convite a comentar, os dois ficam \
+idênticos, no fim.
 - Não acrescente fato, número, nome nem opinião.
 - O texto de <chamada>, se houver, fica idêntico, sozinho em um parágrafo.
 - Marcações [NA TELA: ...] ficam idênticas ou saem junto com o trecho delas.
