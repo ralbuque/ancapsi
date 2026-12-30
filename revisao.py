@@ -72,32 +72,75 @@ class Porteiro:
             raise Recusado("este e-mail não pode revisar")
 
 
-def agir(item_id: int, acao: str, q: dict) -> dict:
-    """Uma decisão da página. Conflito = alguém mexeu antes."""
+def _verificar(item: dict, titulo: str, texto: str) -> None:
+    """ValueError se o texto não pode ir ao ar assim."""
+    if item["tipo"] == "roteiro":
+        import producao
+        # vai para o YouTube como está aqui: não há outra conferência
+        producao.verificar(titulo, texto)
+    if not texto:
+        raise ValueError("o texto está vazio")
+    import posts
+    maximo = int(item["dados"].get("max_caracteres") or 25000)
+    if posts.contar(texto) > maximo:
+        raise ValueError(f"o texto passa de {maximo} caracteres")
+
+
+def revisar_edicao(item: dict, titulo: str, texto: str, revisor,
+                   avisar) -> tuple:
+    """Revisa o que ele escreveu. Devolve (o que muda no item, se precisa
+    parar). Parado, o item continua na fila, com as correções à mostra, à
+    espera de outro toque. Falha da IA também para, mas só desta vez."""
+    antes = item["dados"].get("revisao") or {}
+    r = {"titulo": titulo, "texto": texto, "correcoes": [], "duvidas": [],
+         "vistas": antes.get("vistas", []), "falha": ""}
+    try:
+        r.update(revisor(item, titulo, texto))
+        _verificar(item, r["titulo"], r["texto"])
+    except Exception as e:      # noqa: BLE001 — segue com o texto dele
+        avisar(f"ERRO na revisão do texto editado: item {item['id']}: "
+               f"{type(e).__name__}: {e}")
+        r.update(titulo=titulo, texto=texto, correcoes=[], duvidas=[],
+                 vistas=antes.get("vistas", []),
+                 falha=(str(e) or type(e).__name__)[:200])
+    parar = bool(r["correcoes"] or r["duvidas"] or r["falha"])
+    if not parar:           # guardado para "Tentar de novo" não revisar outra vez
+        r = {"titulo": titulo, "texto": texto, "vistas": r["vistas"]}
+    else:
+        avisar(f"[revisao] item {item['id']}: {len(r['correcoes'])} "
+               f"correção(ões) e {len(r['duvidas'])} dúvida(s) no texto "
+               "editado")
+    novo = {"titulo": r.pop("titulo"), "texto": r.pop("texto")}
+    # tanto o corrigido quanto o dele já foram vistos: aprovar qualquer um dos
+    # dois não passa por aqui de novo
+    r["aceitos"] = [[novo["titulo"], novo["texto"]], [titulo, texto]]
+    novo["dados"] = {"titulo_ia": item["titulo"], **item["dados"],
+                     "revisao": r}
+    return novo, parar
+
+
+def agir(item_id: int, acao: str, q: dict, revisor=None,
+         avisar=print) -> dict:
+    """Uma decisão da página. Conflito = alguém mexeu antes. Aprovar um texto
+    editado pode devolver o item ainda pendente: ver revisar_edicao()."""
     versao = int(q["versao"])
     if acao in ("salvar", "aprovar"):
         item = fila.ler(item_id)
         texto = str(q["texto"]).replace("\r\n", "\n").strip()
         if not item:
             raise fila.Conflito("item não encontrado")
-        novo = {}
+        novo = {"titulo": item["titulo"]}
         if item["tipo"] == "roteiro":
-            import producao
-            # vai para o YouTube como está aqui: não há outra conferência
             novo["titulo"] = " ".join(str(q["titulo"]).split())
-            producao.verificar(novo["titulo"], texto)
+        _verificar(item, novo["titulo"], texto)
+        if item["tipo"] == "roteiro":
             if (item["dados"].get("enviando")
                     and (texto, novo["titulo"]) != (item["texto"],
                                                     item["titulo"])):
                 raise ValueError("o vídeo já foi feito e começou a ser "
                                  "enviado: o texto não pode mais mudar. Tente "
                                  "de novo ou reprove")
-        if not texto:
-            raise ValueError("o texto está vazio")
         import posts
-        maximo = int(item["dados"].get("max_caracteres") or 25000)
-        if posts.contar(texto) > maximo:
-            raise ValueError(f"o texto passa de {maximo} caracteres")
         novo.update(texto=texto, usar_imagem=int(bool(q["usar_imagem"])))
         if acao == "aprovar":
             novo["situacao"] = "aprovado"
@@ -107,6 +150,22 @@ def agir(item_id: int, acao: str, q: dict) -> dict:
             raise ValueError("o texto não pode mudar agora: o post pode já "
                              "ter saído. Tente de novo ou "
                              "descarte")
+        if novo["titulo"] != item["titulo"]:
+            novo["dados"] = {"titulo_ia": item["titulo"], **item["dados"]}
+        import corretor
+        if (acao == "aprovar" and revisor
+                and not item["dados"].get("enviando")
+                and not item["aviso"].startswith(posts.DUVIDA)
+                and corretor.precisa(item, novo["titulo"], texto)):
+            if item["versao"] != versao or item["situacao"] not in (
+                    "pendente", "erro"):    # antes de gastar com a IA
+                raise fila.Conflito("este item mudou depois que você abriu a "
+                                    "página")
+            muda, parar = revisar_edicao(item, novo["titulo"], texto, revisor,
+                                         avisar)
+            novo.update(muda)
+            if parar:
+                novo.pop("situacao")
         return fila.mudar(item_id, ("pendente", "erro"), versao, **novo)
     if acao == "reprovar":
         return fila.mudar(item_id, ("pendente", "erro"), versao,
@@ -117,7 +176,7 @@ def agir(item_id: int, acao: str, q: dict) -> dict:
     raise ValueError("ação desconhecida")
 
 
-def criar_servidor(cfg: dict, porteiro, avisar=print):
+def criar_servidor(cfg: dict, porteiro, avisar=print, revisor=None):
     import posts
     origem = cfg["endereco"].rstrip("/").lower()
 
@@ -218,8 +277,9 @@ def criar_servidor(cfg: dict, porteiro, avisar=print):
             m = re.fullmatch(r"/api/item/(\d+)/([a-z]+)", self.path)
             if not m:
                 raise ValueError("ação desconhecida")
-            item = agir(int(m[1]), m[2], q)
-            if m[2] != "salvar":
+            item = agir(int(m[1]), m[2], q, revisor, avisar)
+            if m[2] != "salvar" and not (m[2] == "aprovar" and
+                                         item["situacao"] != "aprovado"):
                 avisar(f"[revisao] item {m[1]} ({item['conta']}): {m[2]}")
             self.json(item)
 
@@ -231,8 +291,9 @@ def criar_servidor(cfg: dict, porteiro, avisar=print):
     return Servidor(("127.0.0.1", int(cfg["porta"])), Pagina)
 
 
-def abrir(cfg: dict, avisar=print):
-    """Servidor pronto para serve_forever(). ValueError se falta algo."""
+def abrir(cfg: dict, avisar=print, revisor=None):
+    """Servidor pronto para serve_forever(). ValueError se falta algo.
+    revisor(item, titulo, texto): confere o que foi editado (corretor.py)."""
     faltam = [k for k in ("endereco", "email", "equipe", "aud")
               if not str(cfg[k]).strip()]
     if faltam:
@@ -246,4 +307,4 @@ def abrir(cfg: dict, avisar=print):
     except ImportError:
         raise ValueError("falta uma biblioteca. Instale com: python -m pip "
                          "install \"pyjwt[crypto]\"")
-    return criar_servidor(cfg, porteiro, avisar)
+    return criar_servidor(cfg, porteiro, avisar, revisor)

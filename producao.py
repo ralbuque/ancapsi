@@ -161,8 +161,13 @@ class Producao:
             url, aviso = self._fazer(g, item)
         except narracao.TextoLongo as e:
             # o que ele aprovou não coube. O corte também precisa do aval
+            # corte do programa, não edição dele: não passa pelo corretor
+            item["dados"]["revisao"] = {
+                "aceitos": [[item["titulo"], e.texto.strip()]],
+                "vistas": (item["dados"].get("revisao") or {}
+                           ).get("vistas", [])}
             fila.mudar(item["id"], ("publicando",), situacao="pendente",
-                       texto=e.texto, criado=time.time(), aviso=(
+                       texto=e.texto, dados=item["dados"], criado=time.time(), aviso=(
                            f"O áudio ficou com {numero(e.segundos)}, e o "
                            f"limite é {numero(roteiros.MAXIMO_SEGUNDOS)}. "
                            "Encurtei o texto: aprove de novo."))

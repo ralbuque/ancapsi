@@ -423,6 +423,21 @@ segunda pergunta, a lista não pode mudar de lugar sob o dedo: clique duplo cheg
 aprovar o post de baixo no teste. `botao()` ignora clique duplo e toque até 0,6 s
 depois de redesenhar, e os botões ficam no lugar até a resposta.
 
+## Revisão do que o Ricardo edita (`corretor.py`)
+
+Desde 30/12/2026, a pedido dele, para posts e roteiros (texto e título do vídeo).
+Ao aprovar um texto que ele mudou, o Claude (o modelo do bloco `ROTEIROS`) procura
+erros de português e de sentido. Sem erro, a aprovação segue no mesmo toque. Com
+erro, o item volta para a página com as trocas à mostra e "Desfazer" em cada uma,
+porque só sai o texto que ele aprovou: não aplicar correção sem mostrar. "Salvar"
+não revisa. A IA devolve trocas pequenas, nunca o texto reescrito, e o programa as
+aplica; a que mexe em número, link, @ ou [NA TELA], ou muda palavras demais, vira
+pergunta e não altera nada. `dados.revisao`: `aceitos` (textos que ele já viu e
+aprova sem nova revisão) e `vistas` (sugestões já mostradas, que não voltam).
+Falha ou demora da IA (`LIMITE`, 75 s, por causa da Cloudflare) avisa uma vez e o
+toque seguinte publica. Texto não editado, corte do programa por tempo, vídeo já em
+envio e post que pode ter saído não passam por aqui.
+
 ## Autenticações (tudo no config.py, fora do Git)
 
 - **YouTube (leitura)**: `cookies.txt` de conta secundária NÃO-membro (para

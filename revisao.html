@@ -43,6 +43,13 @@ th, td { padding:12px; border-bottom:1px solid var(--linha);
   -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow-wrap:anywhere; }
 .acoes { width:1%; }
 .acoes > div { display:flex; flex-direction:column; gap:6px; min-width:120px; }
+.revisao { margin-top:14px; padding:12px 14px; border:1px solid var(--marca);
+  border-radius:8px; } .revisao p { margin:0 0 4px; }
+.troca { display:flex; gap:12px; align-items:center; padding:8px 0;
+  justify-content:space-between; border-top:1px solid var(--linha); }
+.troca > div { overflow-wrap:anywhere; } .troca del { color:var(--nao); }
+.troca ins { color:var(--sim); font-weight:600; text-decoration:none; }
+.nota { color:var(--marca); font-size:14px; margin-top:6px; }
 .erro { color:var(--nao); font-size:14px; margin-top:6px; }
 .vazio { padding:48px 0; text-align:center; color:var(--fraco); }
 dialog { width:min(760px, 100vw); max-height:100dvh; border:0; padding:0;
@@ -171,6 +178,29 @@ const palavras = t => t.replace(/\[NA TELA[^\]]*\]/g, " ").split(/\s+/)
 const tamanho = t => [...t.normalize("NFC")
   .replace(/https?:\/\/\S+/g, "x".repeat(23))].length;
 
+// o que a revisão achou no texto que ele editou (corretor.py). Só vale
+// enquanto o texto do item for o que saiu dela
+function revisado(i) {
+  const r = i.dados.revisao;
+  return ["pendente", "erro"].includes(i.situacao) && r && r.correcoes
+    && r.aceitos[0][0] === i.titulo && r.aceitos[0][1] === i.texto ? r : null;
+}
+const editado = (i, texto, titulo) => texto.trim() !== i.original.trim()
+  || (roteiro(i) && titulo !== (i.dados.titulo_ia ?? i.titulo));
+// só para o recado no botão; quem decide é o servidor
+const vaiRevisar = (i, texto, titulo) => editado(i, texto, titulo)
+  && !(i.dados.revisao?.aceitos || []).some(a =>
+    a[1] === texto.trim() && (!roteiro(i) || a[0] === titulo));
+function achou(r) {
+  if (r.falha) return "Não consegui revisar o que você editou. Se aprovar de "
+    + "novo, sai como está.";
+  const c = r.correcoes.length, d = r.duvidas.length;
+  return "Revisei o que você editou: " + [
+    c && (c === 1 ? "1 correção" : `${c} correções`),
+    d && (d === 1 ? "1 dúvida" : `${d} dúvidas`)].filter(Boolean).join(" e ")
+    + ". Confira e aprove de novo.";
+}
+
 async function carregar() {
   const pedida = aba;
   try {
@@ -237,7 +267,8 @@ function desenhar() {
       el("td", {}, el("div", { class: "trecho" }, i.texto),
         i.imagem && el("div", { class: "fraco" },
           i.usar_imagem ? "Com charge" : "Sem a charge"),
-        i.aviso && el("div", { class: "erro" }, i.aviso)),
+        i.aviso && el("div", { class: "erro" }, i.aviso),
+        revisado(i) && el("div", { class: "nota" }, achou(revisado(i)))),
       el("td", { class: "acoes" }, a)));
   }
   $("#lista").replaceChildren(el("table", {}, el("thead", {}, el("tr", {},
@@ -253,7 +284,8 @@ function link(url, texto) {
 // recuperar em Descartados
 function aprovar(i) {
   return botao(i.situacao === "erro" ? "Tentar de novo" : "Aprovar", "sim",
-    roteiro(i) ? "Aprovado" : ESTADO.aprovado, () => decidir(i, "aprovar", i.texto, i.usar_imagem));
+    vaiRevisar(i, i.texto, i.titulo) ? "Conferindo…"
+      : roteiro(i) ? "Aprovado" : ESTADO.aprovado, () => decidir(i, "aprovar", i.texto, i.usar_imagem));
 }
 function reprovar(i) {
   return botao("Reprovar", "nao", "Reprovando…", () => decidir(i, "reprovar"));
@@ -276,6 +308,12 @@ async function decidir(i, acao, texto, usar_imagem, titulo) {
     const novo = await pedir(`/api/item/${i.id}/${acao}`,
       { versao: i.versao, texto, usar_imagem: !!usar_imagem,
         titulo: titulo ?? i.titulo });
+    if (acao === "aprovar" && novo.situacao !== "aprovado") {
+      // a revisão achou algo no que ele editou: mostra antes de publicar
+      $("#lista").dataset.marca = "";
+      await carregar(); abrir(novo); recado(achou(novo.dados.revisao));
+      return false;
+    }
     // o vídeo leva uns 20 minutos: o andamento aparece na lista
     if (acao === "aprovar" && !roteiro(i)) saindo.set(i.id, i);
     recado({ aprovar: roteiro(i)
@@ -319,6 +357,29 @@ function abrir(i) {
   contar();
   const usar = el("input", { type: "checkbox", checked: !!i.usar_imagem,
     disabled: !livre, onchange: () => mudou = true });
+  const r = revisado(i), caixaRevisao = r && el("div", { class: "revisao" },
+    el("p", {}, achou(r)));
+  if (r) {
+    for (const c of r.correcoes) {
+      const b = el("button", {}, "Desfazer");
+      b.setAttribute("aria-label", `Desfazer: voltar para ${c.antes}`);
+      b.onclick = () => {
+        const campo = c.onde === "titulo" && titulo ? titulo : caixa;
+        const partes = campo.value.split(c.correcao);
+        if (partes.length !== 2) {
+          recado("O trecho mudou. Acerte direto no texto."); return; }
+        campo.value = partes.join(c.trecho); campo.oninput();
+        b.disabled = true; b.textContent = "Desfeito";
+      };
+      caixaRevisao.append(el("div", { class: "troca" }, el("div", {},
+        c.onde === "titulo" && "No título: ", el("del", {}, c.antes), " → ",
+        el("ins", {}, c.depois), el("div", { class: "fraco" }, c.motivo)), b));
+    }
+    for (const d of r.duvidas) caixaRevisao.append(
+      el("div", { class: "troca" }, el("div", {}, `“${d.trecho}”`,
+        el("div", {}, d.pergunta))));
+    if (r.falha) caixaRevisao.append(el("div", { class: "fraco" }, r.falha));
+  }
   const ficha = el("dl");
   const linha = (nome, ...v) => v.some(Boolean) &&
     ficha.append(el("dt", {}, nome), el("dd", {}, ...v));
@@ -345,7 +406,7 @@ function abrir(i) {
     livre && roteiro(i) && !mesmoDia(i.criado) && el("p", { class: "erro" },
       "Escrito em outro dia: confira palavras como \"hoje\" e \"ontem\". "
       + "A data da chamada é acertada sozinha."),
-    titulo, caixa, conta_,
+    caixaRevisao, titulo, caixa, conta_,
     i.imagem && el("div", { class: "imagem" },
       el("img", { src: "/imagem/" + i.id, alt: d.charge_descricao || "Charge" }),
       el("label", {}, usar, "Publicar com a charge")),
@@ -355,10 +416,20 @@ function abrir(i) {
     const b = el("button", { class: "sim" },
       i.situacao === "erro" ? "Tentar de novo" : roteiro(i)
         ? "Aprovar e fazer o vídeo" : "Aprovar e publicar");
-    b.onclick = async () => { b.disabled = true;
+    const nome = b.textContent, abriu = performance.now();
+    b.onclick = async () => {
+      // a janela pode ter aberto debaixo do dedo, com as correções
+      if (performance.now() - abriu < 600) return;
+      const travas = [...pe.children, caixa, titulo].filter(Boolean)
+        .map(x => [x, x.tagName === "BUTTON" ? "disabled" : "readOnly"])
+        .map(([x, k]) => [x, k, x[k]]);
+      for (const [x, k] of travas) x[k] = true;
+      if (vaiRevisar(aberto, caixa.value, titulo && titulo.value))
+        b.textContent = "Conferindo o que você editou…";
       await decidir(aberto, "aprovar", caixa.value, usar.checked,
         titulo ? titulo.value : i.titulo);
-      b.disabled = false; };
+      b.textContent = nome;
+      for (const [x, k, v] of travas) x[k] = v; };
     pe.append(b, el("button", { onclick: () =>
       decidir(aberto, "salvar", caixa.value, usar.checked,
         titulo ? titulo.value : i.titulo) }, "Salvar"),
