@@ -50,13 +50,15 @@ PADROES = {
     "pronuncia": {},            # soma com PRONUNCIA, abaixo
 }
 APRESENTACAO_NEUTRA = "Esse é o canal ANCAPSI"
-# grafias testadas pelo Ricardo no ElevenLabs; só o áudio usa, os textos não
+# grafias para a voz, quase todas testadas pelo Ricardo no ElevenLabs; só o
+# áudio usa, os textos não
 PRONUNCIA = {
     "ANCAPSI": "ANCAPSÍ",
     "ANCAPSU": "Ancapsu",
     "ancap.si": "ancap ponto sí",
     "visaolibertaria.com": "visão libertaria ponto com",
     "TNT": "T. N. T.",
+    "Peter": "Píter",           # sem isso, às vezes saía "Péter"
 }
 FRASE_AMOSTRA = {
     "m": "Olha só, o governo achou mais um jeito de gastar o seu dinheiro. "
