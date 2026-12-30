@@ -2494,15 +2494,21 @@ def start_revisao() -> None:
     então nem posts nem roteiros são gerados."""
     global _revisao
     try:
+        import corretor
+        import producao
         import revisao
+        import roteiros
+
+        def gerador():
+            return roteiros.Gerador(ROTEIROS, ANTHROPIC_API_KEY, log, notify,
+                                    CLOCK_UTC_OFFSET)
+
         pagina = revisao.configuracao()
-        srv = revisao.abrir(pagina, log)
+        srv = revisao.abrir(pagina, log, lambda *a: corretor.revisar(
+            gerador(), *a))
         threading.Thread(target=srv.serve_forever, daemon=True,
                          name="revisao").start()
-        import producao
-        import roteiros
-        p = producao.Producao(lambda: roteiros.Gerador(
-            ROTEIROS, ANTHROPIC_API_KEY, log, notify, CLOCK_UTC_OFFSET), log)
+        p = producao.Producao(gerador, log)
         threading.Thread(target=p.produtor, daemon=True,
                          name="producao").start()
         _revisao = pagina
