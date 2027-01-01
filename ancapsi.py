@@ -821,6 +821,8 @@ def detect_guests() -> None:
             if not ids:
                 continue
             vid = ids[0]
+            if is_skipped(vid):
+                continue
             if not (gdir / f"{vid}.ts").exists():
                 if enqueue_job("guest", vid, cfg=g, prio=0):
                     log(f"Vídeo novo em {name}: {vid} — "
@@ -1637,6 +1639,8 @@ def repost_short(sid: str) -> int:
             "--merge-output-format", "mp4", "--write-info-json",
             "-o", str(raw), f"https://www.youtube.com/watch?v={sid}"])
         if r.returncode != 0 or not raw.exists():
+            if ignore_age(sid, r.stderr, "replicação de shorts"):
+                return 0
             log(f"ERRO no download do short {sid} p/ replicação: "
                 f"{(r.stdout or '').strip()[-200:]}")
             return 0
@@ -1706,7 +1710,7 @@ def short_repost_watcher() -> None:
             else:
                 st = _sr_state()
                 known = set(st["seen"]) | set(st["posted"])
-                new = [i for i in ids if i not in known]
+                new = [i for i in ids if i not in known and not is_skipped(i)]
                 if first and not st["seen"] and not st["posted"] \
                         and not _sr("post_existing", False):
                     st["seen"] = ids
@@ -1721,7 +1725,7 @@ def short_repost_watcher() -> None:
                     st["posted"].append(sid)   # trava ANTES de postar
                     _sr_save(st)
                     log(f"Replicação: short novo {sid}.")
-                    if repost_short(sid) == 0:
+                    if repost_short(sid) == 0 and not is_skipped(sid):
                         # nada saiu em lugar nenhum: sem risco de duplicar,
                         # então volta para a fila (máx. 3 tentativas)
                         st = _sr_state()
@@ -1959,26 +1963,8 @@ def latest_video_ids(limit: int = None) -> list:
     return [l.strip() for l in r.stdout.splitlines() if l.strip()]
 
 
-def _age_restricted(stderr: str) -> bool:
-    """O YouTube recusou o vídeo por restrição de idade? Só as linhas ERROR
-    contam: os avisos citam a restrição mesmo quando a falha é outra."""
-    return any(l.startswith("ERROR")
-               and ("confirm your age" in l or "age-restricted" in l)
-               for l in stderr.splitlines())
-
-
 def _classic_dir() -> Path:
     return GUESTS_DIR / _slug(CLASSIC.get("name", "classic"))
-
-
-def _classic_drop(vid: str) -> None:
-    """Tira o vídeo dos sorteios do Classic para sempre."""
-    with _state_lock:
-        data = _load_titles()
-        s = data.setdefault("classic_age", [])
-        if vid not in s:
-            s.append(vid)
-            _save_titles(data)
 
 
 def download_and_normalize(video_id: str, out_dir: Path = None, cut_end=None,
@@ -2006,11 +1992,10 @@ def download_and_normalize(video_id: str, out_dir: Path = None, cut_end=None,
         f"https://www.youtube.com/watch?v={video_id}",
     ])
     if r.returncode != 0 or not raw.exists():
-        if (CLASSIC.get("url") and out_dir == _classic_dir()
-                and _age_restricted(r.stderr)):
-            _classic_drop(video_id)
-            log(f"Classic {video_id} tem restrição de idade no YouTube: "
-                "descartado, outro será sorteado.")
+        classic = bool(CLASSIC.get("url")) and out_dir == _classic_dir()
+        if ignore_age(video_id, r.stderr,
+                      "ANCAPSU" if out_dir == VIDEO_DIR else out_dir.name,
+                      quiet=classic):     # do Classic, sai outro no lugar
             return False, None
         log(f"ERRO no download de {video_id}: {r.stderr.strip()[-400:]}")
         return False, None
@@ -2110,7 +2095,7 @@ def detect_classic() -> None:
     gdir.mkdir(parents=True, exist_ok=True)
     data = _load_titles()
     pick = data.get("classic_pick", {})
-    age = set(data.get("classic_age", []))      # restrição de idade
+    age = set(data.get("age", []))      # restrição de idade
     if now_l.hour >= CLASSIC.get("hour", 8) and (
             pick.get("date") != today or pick.get("id") in age):
         r = run(ytdlp_cmd() + ["--flat-playlist", "--print", "%(id)s",
@@ -2166,7 +2151,8 @@ def detect_shorts() -> None:
         log(f"ERRO ao consultar o canal do promo: {r.stderr.strip()[-200:]}")
         return
     ids = [l.strip() for l in r.stdout.splitlines() if l.strip()]
-    for sid in [i for i in ids if not (SHORTS_DIR / f"{i}.ts").exists()]:
+    for sid in [i for i in ids if not (SHORTS_DIR / f"{i}.ts").exists()
+                and not is_skipped(i)]:
         enqueue_job("short", sid, prio=1)  # prioridade menor que vídeos
     # títulos dos shorts (para o "AGORA"), incluindo os já convertidos
     known = _load_titles().get("shorts", {})
@@ -2194,6 +2180,8 @@ def process_short(sid: str) -> bool:
         f"https://www.youtube.com/watch?v={sid}",
     ])
     if r.returncode != 0 or not raw.exists():
+        if ignore_age(sid, r.stderr, "shorts do promo"):
+            return False
         log(f"ERRO no download do short {sid}: {r.stderr.strip()[-200:]}")
         return False
     ok = normalize_short(raw, SHORTS_DIR / f"{sid}.ts")
@@ -2661,6 +2649,7 @@ def _read_publish_requests() -> None:
             log(f"{vid} já foi distribuído — pedido manual ignorado.")
             continue
         clear_fail(vid)
+        forget_age(vid)
         set_main_status(vid, "new")
         log(f"{vid}: distribuição pedida manualmente — na fila.")
     PUBLISH_FILE.unlink()
@@ -2687,6 +2676,8 @@ def detect_main(ids_all: list) -> list:
         probes += 1
         info = fetch_info(vid)
         if "error" in info:
+            if ignore_age(vid, info["error"], "ANCAPSU"):
+                continue
             if _MEMBERS_RE.search(info["error"]):
                 if st != "locked":
                     log(f"{vid} é exclusivo para membros — aguardando ficar "
@@ -2856,6 +2847,9 @@ def process_recover(vid: str) -> None:
     try:
         info = _recover_transcript(vid)
         if "error" in info:
+            if ignore_age(vid, info["error"], "recuperação"):
+                _recover_drop(vid)
+                return
             _recover_failed(vid, info["error"].strip()[-200:])
             return
         if not info["timestamp"] or len(info["text"]) < 200:
@@ -2966,6 +2960,9 @@ def watcher() -> None:
                         if (not was_posted(vid)
                                 and vid not in _load_titles().get("titles", {})):
                             info = fetch_info(vid)
+                            if ignore_age(vid, info.get("error", ""),
+                                          "ANCAPSU"):
+                                continue
                             if (info and 0 < info.get("width", 0)
                                     < info.get("height", 0)):
                                 # vertical = Short: nunca entra no ciclo
@@ -3103,7 +3100,45 @@ def clear_fail(vid: str) -> None:
 
 
 def is_skipped(vid: str) -> bool:
-    return vid in _load_titles().get("skip", [])
+    data = _load_titles()
+    return vid in data.get("skip", []) or vid in data.get("age", [])
+
+
+def _age_restricted(stderr: str) -> bool:
+    """O YouTube recusou o vídeo por restrição de idade? Só as linhas ERROR
+    contam: os avisos citam a restrição mesmo quando a falha é outra."""
+    return any(l.startswith("ERROR")
+               and ("confirm your age" in l or "age-restricted" in l)
+               for l in stderr.splitlines())
+
+
+def ignore_age(vid: str, stderr: str, where: str, quiet: bool = False) -> bool:
+    """Vídeo recusado por restrição de idade: repetir não adianta. Avisa uma
+    vez, anota em titles.json["age"] e ele nunca mais é tentado (is_skipped).
+    Retorna False, sem fazer nada, se a falha é outra."""
+    if not _age_restricted(stderr):
+        return False
+    with _state_lock:
+        data = _load_titles()
+        ids = data.setdefault("age", [])
+        if vid not in ids:
+            ids.append(vid)
+            st = data.get("main", {}).get("status", {}).get(vid)
+            if st and st[0] in ("new", "locked"):
+                st[0] = "old"       # sai da fila de distribuição
+            _save_titles(data)
+    log(f"{'' if quiet else 'ERRO: '}vídeo ignorado por restrição de idade no "
+        f"YouTube, sem nova tentativa: {vid} ({where}).")
+    return True
+
+
+def forget_age(vid: str) -> None:
+    """Pedido manual: volta a tentar um vídeo ignorado."""
+    with _state_lock:
+        data = _load_titles()
+        if vid in data.get("age", []):
+            data["age"].remove(vid)
+            _save_titles(data)
 
 
 def mark_skip(vid: str) -> None:
