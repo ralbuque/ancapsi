@@ -474,7 +474,7 @@ envio e post que pode ter saído não passam por aqui.
 
 `titles.json` = ordem/títulos, shorts, guests {slug:{id,title}}, posted,
 skip (verticais banidos), fail (backoff), digest_pending/date,
-classic_pick/hist, ayr_sent. `schedule.json`(+_new) = grade do AGORA
+classic_pick/hist/age, ayr_sent. `schedule.json`(+_new) = grade do AGORA
 (durações frame-exatas via contagem de pacotes). `durations.json` cache.
 `resume.json` ponto de retomada (âncora sempre em item ÚNICO — vinhetas
 repetem). `playlist.txt`(+_new): troca só com FFmpeg parado (lock Windows).
@@ -522,6 +522,12 @@ base de exemplos para o gerador de roteiros. Só texto, teto `ACERVO_MAX_MB`
   `ARTICLE_MAX_CHARS=150000` e aviso no log quando `stop_reason=max_tokens`.
 - **Título do artigo** = literal do vídeo, só caixa normalizada pela IA
   (validação: mesmas palavras ou usa o original).
+
+- **Classic com restrição de idade** ("Sign in to confirm your age", 01/01/2027):
+  sem conta com idade verificada no `cookies.txt` o YouTube não libera, então não
+  adianta repetir. O vídeo vai para `titles.json["classic_age"]`, nunca mais é
+  sorteado, e o ciclo seguinte sorteia outro no mesmo dia (pedido do Ricardo). Só
+  vale para o Classic: no canal principal e nos convidados continua ERRO com alerta.
 
 ## Alertas (`ALERTS` no config)
 

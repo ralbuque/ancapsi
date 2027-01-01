@@ -1959,6 +1959,28 @@ def latest_video_ids(limit: int = None) -> list:
     return [l.strip() for l in r.stdout.splitlines() if l.strip()]
 
 
+def _age_restricted(stderr: str) -> bool:
+    """O YouTube recusou o vídeo por restrição de idade? Só as linhas ERROR
+    contam: os avisos citam a restrição mesmo quando a falha é outra."""
+    return any(l.startswith("ERROR")
+               and ("confirm your age" in l or "age-restricted" in l)
+               for l in stderr.splitlines())
+
+
+def _classic_dir() -> Path:
+    return GUESTS_DIR / _slug(CLASSIC.get("name", "classic"))
+
+
+def _classic_drop(vid: str) -> None:
+    """Tira o vídeo dos sorteios do Classic para sempre."""
+    with _state_lock:
+        data = _load_titles()
+        s = data.setdefault("classic_age", [])
+        if vid not in s:
+            s.append(vid)
+            _save_titles(data)
+
+
 def download_and_normalize(video_id: str, out_dir: Path = None, cut_end=None,
                            keep_temp: bool = False):
     """Baixa, corta o final, legenda e converte para .ts padronizado.
@@ -1984,6 +2006,12 @@ def download_and_normalize(video_id: str, out_dir: Path = None, cut_end=None,
         f"https://www.youtube.com/watch?v={video_id}",
     ])
     if r.returncode != 0 or not raw.exists():
+        if (CLASSIC.get("url") and out_dir == _classic_dir()
+                and _age_restricted(r.stderr)):
+            _classic_drop(video_id)
+            log(f"Classic {video_id} tem restrição de idade no YouTube: "
+                "descartado, outro será sorteado.")
+            return False, None
         log(f"ERRO no download de {video_id}: {r.stderr.strip()[-400:]}")
         return False, None
 
@@ -2078,12 +2106,13 @@ def detect_classic() -> None:
     tz = timezone(timedelta(hours=CLOCK_UTC_OFFSET))
     now_l = datetime.now(tz)
     today = f"{now_l:%Y-%m-%d}"
-    slug = _slug(CLASSIC.get("name", "classic"))
-    gdir = GUESTS_DIR / slug
+    gdir = _classic_dir()
     gdir.mkdir(parents=True, exist_ok=True)
     data = _load_titles()
     pick = data.get("classic_pick", {})
-    if now_l.hour >= CLASSIC.get("hour", 8) and pick.get("date") != today:
+    age = set(data.get("classic_age", []))      # restrição de idade
+    if now_l.hour >= CLASSIC.get("hour", 8) and (
+            pick.get("date") != today or pick.get("id") in age):
         r = run(ytdlp_cmd() + ["--flat-playlist", "--print", "%(id)s",
                                CLASSIC["url"]])
         if r.returncode != 0:
@@ -2093,7 +2122,7 @@ def detect_classic() -> None:
         cutoff = time.time() - CLASSIC.get("no_repeat_days", 7) * 86400
         hist = [h for h in data.get("classic_hist", []) if h[1] >= cutoff]
         recent = {h[0] for h in hist}
-        skip = set(data.get("skip", []))
+        skip = set(data.get("skip", [])) | age
         cands = [i for i in pool if i not in recent and i not in skip]
         if not cands:
             log("Classic: nenhum candidato elegível no sorteio de hoje.")
@@ -2108,7 +2137,7 @@ def detect_classic() -> None:
         log(f"Classic do dia sorteado ({len(cands)} candidatos): {vid}")
         pick = {"id": vid, "date": today}
     vid = pick.get("id")
-    if not vid:
+    if not vid or vid in age:
         return
     if not (gdir / f"{vid}.ts").exists():
         # prioridade igual à dos vídeos novos: com prioridade menor ele era
